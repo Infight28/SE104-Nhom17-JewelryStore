@@ -1,0 +1,35 @@
+# .NET / Visual Studio
+**/bin/
+**/obj/
+.vs/
+.vscode/*.user
+*.user
+*.suo
+*.cache
+TestResults/
+coverage/
+*.trx
+
+# Local secrets, runtime files and databases
+.env
+.env.*
+!.env.example
+**/appsettings.Local.json
+**/appsettings.*.local.json
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.mdf
+**/*.ldf
+*.bak
+*.backup
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+
+# Python tools and local outputs
+__pycache__/
+*.py[cod]
+.venv/

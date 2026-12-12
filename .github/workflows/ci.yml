@@ -1,0 +1,26 @@
+name: MVC starter CI
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore src/JewelryStore.Web/JewelryStore.Web.csproj
+      - name: Build
+        run: dotnet build src/JewelryStore.Web/JewelryStore.Web.csproj --no-restore -c Release
+      - name: Verify assets and JavaScript syntax
+        run: |
+          python3 scripts/check_static.py
+          node --check src/JewelryStore.Web/wwwroot/js/images-map.js
+          node --check src/JewelryStore.Web/wwwroot/js/prototype-app.js
