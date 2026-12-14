@@ -1,0 +1,81 @@
+@model ServiceStatusBoardViewModel
+@{
+    ViewData["Title"] = "Bảng tình trạng hạng mục dịch vụ";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Tình trạng hạng mục dịch vụ</h1>
+        <p class="page-subtitle">Theo dõi ngày hẹn giao, số tiền còn lại và bàn giao từng hạng mục trên toàn bộ phiếu dịch vụ.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-action="Index">Danh sách phiếu dịch vụ</a>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:220px;">
+        <label for="q">Từ khóa (mã phiếu, khách hàng, SĐT, loại dịch vụ)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Tìm theo SĐT, khách hàng, hạng mục..." />
+    </div>
+    <div class="form-group">
+        <label for="lineStatus">Tình trạng bàn giao</label>
+        <select id="lineStatus" name="lineStatus">
+            <option value="">Tất cả</option>
+            <option value="Chưa giao" selected="@(Model.LineStatusFilter == "Chưa giao")">Chưa giao</option>
+            <option value="Đã giao" selected="@(Model.LineStatusFilter == "Đã giao")">Đã giao</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-dark">Lọc</button>
+    <a class="btn btn-outline" asp-action="StatusBoard">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Khách hàng &amp; SĐT</th>
+                    <th>Loại dịch vụ</th>
+                    <th class="text-right">SL</th>
+                    <th class="text-right">Thành tiền</th>
+                    <th class="text-right">Còn lại</th>
+                    <th>Ngày hẹn giao</th>
+                    <th>Duyệt</th>
+                    <th>Tình trạng</th>
+                    <th class="text-right">Thao tác</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Rows.Count == 0)
+                {
+                    <tr><td colspan="10" class="text-center muted">Không có hạng mục dịch vụ phù hợp.</td></tr>
+                }
+                else
+                {
+                    @foreach (var r in Model.Rows)
+                    {
+                        <tr>
+                            <td class="code-mono"><a asp-action="Details" asp-route-id="@r.VoucherId" style="text-decoration:underline;">@r.VoucherId</a></td>
+                            <td>
+                                <strong>@r.CustomerName</strong>
+                                <div class="mono muted" style="font-size:0.75rem;">@r.CustomerPhone</div>
+                            </td>
+                            <td>@r.ServiceTypeName</td>
+                            <td class="text-right mono">@r.Quantity</td>
+                            <td class="text-right mono">@FormatHelper.Vnd(r.LineTotal)</td>
+                            <td class="text-right mono" style="color:@(r.RemainingAmount > 0 ? "var(--ruby)" : "var(--emerald)");">@FormatHelper.Vnd(r.RemainingAmount)</td>
+                            <td class="mono">@FormatHelper.DateVn(r.DeliveryDate)</td>
+                            <td><partial name="_StatusBadge" model="r.ApprovalStatus" /></td>
+                            <td><partial name="_StatusBadge" model="r.LineStatus" /></td>
+                            <td class="text-right">
+                                <a class="btn btn-outline btn-sm" asp-action="Details" asp-route-id="@r.VoucherId">Xử lý</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

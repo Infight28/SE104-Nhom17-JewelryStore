@@ -1,0 +1,99 @@
+@model SuppliersIndexViewModel
+@{
+    ViewData["Title"] = "Danh mục nhà cung cấp";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Danh mục nhà cung cấp</h1>
+        <p class="page-subtitle">Kiểm tra định dạng số điện thoại Việt Nam (10–11 chữ số) và chặn xóa vật lý đối tác đã phát sinh phiếu mua hàng.</p>
+    </div>
+</div>
+
+@if (Model.CanManageCatalog)
+{
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Thêm nhà cung cấp mới</span></div>
+        <form asp-action="Create" method="post" class="inline-add-grid" style="margin-bottom:0;">
+            @Html.AntiForgeryToken()
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Tên nhà cung cấp <span class="req">*</span></label>
+                <input name="SupplierName" type="text" required placeholder="Tên công ty / xưởng chế tác" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Địa chỉ <span class="req">*</span></label>
+                <input name="Address" type="text" required placeholder="Số nhà, đường, quận, TP..." />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Số điện thoại <span class="req">*</span></label>
+                <input name="Phone" type="tel" required placeholder="0909123456 hoặc 02839293388" />
+            </div>
+            <button type="submit" class="btn btn-primary">+ Lưu nhà cung cấp</button>
+        </form>
+    </div>
+}
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:220px;">
+        <label for="q">Tìm nhà cung cấp (mã, tên, địa chỉ, SĐT)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Nhập từ khóa hoặc SĐT..." />
+    </div>
+    <button type="submit" class="btn btn-dark">Tìm kiếm</button>
+    <a class="btn btn-outline" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã NCC</th>
+                    <th>Tên nhà cung cấp</th>
+                    <th>Địa chỉ</th>
+                    <th>Số điện thoại</th>
+                    <th>Trạng thái</th>
+                    @if (Model.CanManageCatalog)
+                    {
+                        <th class="text-right">Thao tác</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in Model.Suppliers)
+                {
+                    <tr>
+                        <td class="code-mono">@s.SupplierId</td>
+                        <td><strong>@s.SupplierName</strong></td>
+                        <td>@s.Address</td>
+                        <td class="mono">@s.Phone</td>
+                        <td><partial name="_StatusBadge" model="s.Status" /></td>
+                        @if (Model.CanManageCatalog)
+                        {
+                            <td class="text-right">
+                                <div style="display:inline-flex;gap:6px;">
+                                    <form asp-action="ToggleStatus" asp-route-id="@s.SupplierId" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            @(s.Status == "Đang hợp tác" ? "Ngừng hợp tác" : "Hợp tác lại")
+                                        </button>
+                                    </form>
+                                    @if (s.HasTransactions)
+                                    {
+                                        <button type="button" class="btn btn-danger btn-sm" disabled title="Đã phát sinh phiếu mua hàng — không thể xóa vật lý">Xóa</button>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@s.SupplierId" method="post" style="margin:0;" onsubmit="return confirm('Xóa nhà cung cấp này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

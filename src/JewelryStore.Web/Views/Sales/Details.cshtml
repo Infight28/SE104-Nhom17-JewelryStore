@@ -1,0 +1,144 @@
+@model SaleDetailViewModel
+@{
+    ViewData["Title"] = $"Chi tiết phiếu bán hàng {Model.Voucher.VoucherId}";
+    var returnUrl = $"/Sales/Details/{Model.Voucher.VoucherId}";
+}
+
+<div class="page-header no-print">
+    <div>
+        <h1>Phiếu bán hàng @Model.Voucher.VoucherId</h1>
+        <p class="page-subtitle">Ngày lập: @FormatHelper.DateVn(Model.Voucher.VoucherDate) • Nhân viên lập: @Model.Voucher.CreatorName</p>
+    </div>
+    <div class="header-actions-group">
+        <partial name="_StatusBadge" model="Model.Voucher.Status" />
+        @if (Model.CanEdit)
+        {
+            <a class="btn btn-outline" asp-action="Edit" asp-route-id="@Model.Voucher.VoucherId">Sửa phiếu</a>
+        }
+        <a class="btn btn-outline" asp-controller="Customers" asp-action="History" asp-route-phone="@Model.Voucher.CustomerPhone">Lịch sử khách hàng</a>
+        <button type="button" class="btn btn-dark" onclick="window.print()">In hóa đơn A4</button>
+        <a class="btn btn-outline" asp-action="Index">Danh sách</a>
+    </div>
+</div>
+
+@if (Model.CanApprove)
+{
+    <div class="approve-panel no-print">
+        <div>
+            <strong>Chứng từ đang chờ Quản lý phê duyệt</strong>
+            <span>Phê duyệt sẽ chính thức xuất kho và ghi nhận doanh thu bán hàng.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <form asp-controller="Approvals" asp-action="Approve" method="post" style="margin:0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="voucherType" value="sale" />
+                <input type="hidden" name="voucherId" value="@Model.Voucher.VoucherId" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-success btn-sm">Phê duyệt phiếu bán</button>
+            </form>
+            <form asp-controller="Approvals" asp-action="Reject" method="post" style="display:flex;gap:6px;margin:0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="voucherType" value="sale" />
+                <input type="hidden" name="voucherId" value="@Model.Voucher.VoucherId" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="text" name="reason" placeholder="Nhập lý do từ chối *" required minlength="3" style="width:220px;" />
+                <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+            </form>
+        </div>
+    </div>
+}
+
+@if (Model.CanCancel)
+{
+    <details class="cancel-panel no-print">
+        <summary>Hủy phiếu bán hàng này (hoàn trả tồn kho giữ chỗ)</summary>
+        <form asp-action="Cancel" asp-route-id="@Model.Voucher.VoucherId" method="post" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            @Html.AntiForgeryToken()
+            <input type="text" name="reason" required minlength="3" placeholder="Nhập lý do hủy phiếu bắt buộc *" style="flex:1;min-width:240px;" />
+            <button type="submit" class="btn btn-danger btn-sm">Xác nhận hủy phiếu</button>
+        </form>
+    </details>
+}
+
+<div class="card">
+    <div class="voucher-sheet-head">
+        <div class="voucher-sheet-brand">@Model.Store.StoreName</div>
+        <div class="muted">@Model.Store.Address • Hotline: @Model.Store.Phone</div>
+        <div class="voucher-sheet-title">PHIẾU BÁN HÀNG</div>
+        <div class="mono">Số phiếu: <strong>@Model.Voucher.VoucherId</strong> • Ngày lập: <strong>@FormatHelper.DateVn(Model.Voucher.VoucherDate)</strong></div>
+    </div>
+
+    <div class="form-grid" style="margin-bottom:16px;">
+        <div><span class="muted">Khách hàng:</span><br /><strong>@Model.Voucher.CustomerName</strong></div>
+        <div><span class="muted">Số điện thoại:</span><br /><strong class="mono">@Model.Voucher.CustomerPhone</strong></div>
+        <div><span class="muted">Thanh toán:</span><br /><strong>@Model.Voucher.PaymentMethod</strong></div>
+        <div><span class="muted">Trạng thái:</span><br /><partial name="_StatusBadge" model="Model.Voucher.Status" /></div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Voucher.NoteReason))
+    {
+        <div class="alert alert-warning" style="margin-bottom:16px;">
+            <span><strong>Ghi chú / Lý do:</strong> @Model.Voucher.NoteReason</span>
+        </div>
+    }
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>STT</th>
+                    <th>Mã SP</th>
+                    <th>Tên sản phẩm</th>
+                    <th>Loại sản phẩm</th>
+                    <th>ĐVT</th>
+                    <th class="text-right">Số lượng</th>
+                    <th class="text-right">Đơn giá bán</th>
+                    <th class="text-right">Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Model.Lines.Count; i++)
+                {
+                    var l = Model.Lines[i];
+                    <tr>
+                        <td class="mono">@(i + 1)</td>
+                        <td class="code-mono">@l.ProductId</td>
+                        <td><strong>@l.ProductName</strong></td>
+                        <td>@l.CategoryName</td>
+                        <td>@l.UnitName</td>
+                        <td class="text-right mono">@FormatHelper.Qty(l.Quantity)</td>
+                        <td class="text-right mono">@FormatHelper.Vnd(l.UnitPrice)</td>
+                        <td class="text-right mono"><strong>@FormatHelper.Vnd(l.LineTotal)</strong></td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="7" class="text-right">Tổng cộng thanh toán:</th>
+                    <th class="text-right mono" style="color:var(--gold-700);font-size:1.08rem;">@FormatHelper.Vnd(Model.Voucher.TotalAmount)</th>
+                </tr>
+                <tr>
+                    <td colspan="7" class="text-right muted">Khách đưa (@Model.Voucher.PaymentMethod):</td>
+                    <td class="text-right mono">@FormatHelper.Vnd(Model.Voucher.AmountReceived)</td>
+                </tr>
+                <tr>
+                    <td colspan="7" class="text-right muted">Tiền thối lại:</td>
+                    <td class="text-right mono">@FormatHelper.Vnd(Model.Voucher.ChangeAmount)</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+
+    <div class="signature-grid">
+        <div class="signature-box">
+            <strong>Nhân viên bán hàng</strong>
+            <span>@Model.Voucher.CreatorName</span>
+            <div class="signature-space"></div>
+        </div>
+        <div class="signature-box">
+            <strong>Quản lý phê duyệt</strong>
+            <span>@(Model.Voucher.ApproverName ?? "Chưa phê duyệt") @(Model.Voucher.ApprovedAt != null ? $"• {FormatHelper.DateVn(Model.Voucher.ApprovedAt)}" : "")</span>
+            <div class="signature-space"></div>
+        </div>
+    </div>
+</div>

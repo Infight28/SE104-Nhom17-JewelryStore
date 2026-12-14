@@ -1,0 +1,171 @@
+@model CategoriesIndexViewModel
+@{
+    ViewData["Title"] = "Loại sản phẩm & Đơn vị tính";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Loại sản phẩm &amp; Đơn vị tính</h1>
+        <p class="page-subtitle">Cấu hình quy tắc số nguyên / số thập phân theo đơn vị tính và % lợi nhuận từng loại sản phẩm.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-controller="Products" asp-action="Index">Danh sách sản phẩm</a>
+    </div>
+</div>
+
+<div class="split-grid-wide">
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Loại sản phẩm (@Model.Categories.Count)</span></div>
+
+        @if (Model.CanManageCatalog)
+        {
+            <form asp-action="CreateCategory" method="post" class="inline-add-grid">
+                @Html.AntiForgeryToken()
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Tên loại sản phẩm <span class="req">*</span></label>
+                    <input name="CategoryName" type="text" required placeholder="Ví dụ: Vàng miếng 24K" />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Đơn vị tính <span class="req">*</span></label>
+                    <select name="UnitId" required>
+                        @foreach (var u in Model.Units.Where(x => x.Status == "Đang sử dụng"))
+                        {
+                            <option value="@u.UnitId">@u.UnitName (@(u.AllowDecimal ? "Thập phân" : "Nguyên"))</option>
+                        }
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>% Lợi nhuận <span class="req">*</span></label>
+                    <input name="ProfitMarginPercent" type="number" min="0" max="500" step="0.5" value="10" required />
+                </div>
+                <button type="submit" class="btn btn-primary">+ Thêm loại</button>
+            </form>
+        }
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã</th>
+                        <th>Tên loại sản phẩm</th>
+                        <th>ĐVT</th>
+                        <th class="text-right">% Lợi nhuận</th>
+                        <th>Trạng thái</th>
+                        @if (Model.CanManageCatalog)
+                        {
+                            <th class="text-right">Thao tác</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <tr>
+                            <td class="code-mono">@c.CategoryId</td>
+                            <td>
+                                <strong>@c.CategoryName</strong>
+                                <div class="muted" style="font-size:0.75rem;">@c.ProductCount sản phẩm</div>
+                            </td>
+                            <td>
+                                @c.UnitName
+                                <span class="stock-meta-sub">@(c.AllowDecimal ? "Thập phân" : "Số nguyên")</span>
+                            </td>
+                            <td class="text-right">
+                                @if (Model.CanManageCatalog)
+                                {
+                                    <form asp-action="UpdateMargin" asp-route-id="@c.CategoryId" method="post" style="display:inline-flex;gap:5px;align-items:center;margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <input type="number" name="profitMarginPercent" value="@c.ProfitMarginPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" max="500" step="0.5" style="width:78px;text-align:right;" />
+                                        <button type="submit" class="btn btn-outline btn-sm">Lưu</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <strong class="mono">@FormatHelper.Pct(c.ProfitMarginPercent)</strong>
+                                }
+                            </td>
+                            <td><partial name="_StatusBadge" model="c.Status" /></td>
+                            @if (Model.CanManageCatalog)
+                            {
+                                <td class="text-right">
+                                    <form asp-action="ToggleCategoryStatus" asp-route-id="@c.CategoryId" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            @(c.Status == "Đang hoạt động" ? "Ngừng dùng" : "Kích hoạt")
+                                        </button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Đơn vị tính (@Model.Units.Count)</span></div>
+
+        @if (Model.CanManageCatalog)
+        {
+            <form asp-action="CreateUnit" method="post" class="inline-add-grid">
+                @Html.AntiForgeryToken()
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Tên đơn vị tính <span class="req">*</span></label>
+                    <input name="UnitName" type="text" required placeholder="Ví dụ: Phân, Carat..." />
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label>Kiểu số lượng</label>
+                    <select name="AllowDecimal">
+                        <option value="false">Chỉ số nguyên</option>
+                        <option value="true">Cho phép thập phân</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">+ Thêm ĐVT</button>
+            </form>
+        }
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã</th>
+                        <th>Đơn vị</th>
+                        <th>Quy tắc nhập</th>
+                        <th>Trạng thái</th>
+                        @if (Model.CanManageCatalog)
+                        {
+                            <th class="text-right">Thao tác</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var u in Model.Units)
+                    {
+                        <tr>
+                            <td class="code-mono">@u.UnitId</td>
+                            <td><strong>@u.UnitName</strong></td>
+                            <td>
+                                <span class="badge @(u.AllowDecimal ? "badge-info" : "badge-muted")">
+                                    @(u.AllowDecimal ? "Thập phân (0.5, 1.25...)" : "Số nguyên (1, 2, 3...)")
+                                </span>
+                            </td>
+                            <td><partial name="_StatusBadge" model="u.Status" /></td>
+                            @if (Model.CanManageCatalog)
+                            {
+                                <td class="text-right">
+                                    <form asp-action="ToggleUnitStatus" asp-route-id="@u.UnitId" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            @(u.Status == "Đang sử dụng" ? "Ngừng" : "Dùng lại")
+                                        </button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,13 @@
+@model string
+@{
+    var status = Model ?? "";
+    var cls = status switch
+    {
+        "Đã duyệt" or "Hoàn thành" or "Đã giao" or "Đang kinh doanh" or "Đang hợp tác" or "Đang hoạt động" or "Đang làm việc" or "Đã chốt" => "badge-success",
+        "Chờ duyệt" or "Chưa hoàn thành" or "Chưa giao" or "Mở" => "badge-warning",
+        "Từ chối" or "Đã hủy" or "Ngừng kinh doanh" or "Ngừng hợp tác" or "Ngừng hoạt động" or "Đã nghỉ việc" => "badge-danger",
+        "Đã khóa" => "badge-dark",
+        _ => "badge-muted"
+    };
+}
+<span class="badge @cls">@status</span>

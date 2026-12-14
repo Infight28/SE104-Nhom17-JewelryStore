@@ -1,0 +1,55 @@
+<dialog id="product-3d-dialog" class="no-print" aria-labelledby="p3d-title">
+  <div class="dialog-head">
+    <div>
+      <div style="font-size:0.72rem;color:var(--gold-300);letter-spacing:0.12em;text-transform:uppercase;font-weight:700;">
+        <span id="p3d-code">SP001</span> • <span id="p3d-cat">Danh mục</span>
+      </div>
+      <h3 id="p3d-title">Chi tiết sản phẩm 3D</h3>
+    </div>
+    <button type="button" id="p3d-close" class="btn btn-ghost-light btn-sm" aria-label="Đóng">✕</button>
+  </div>
+  <div class="dialog-body">
+    <div class="product-3d-grid">
+      <div class="product-3d-wrap">
+        <div id="p3d-stage" class="product-3d-stage is-auto-3d">
+          <span class="viewer-3d-hint">Kéo để xoay 3D • Phóng to</span>
+          <div class="glare-layer"></div>
+          <img id="p3d-img" src="" alt="" />
+        </div>
+        <div class="viewer-3d-bar">
+          <button type="button" id="p3d-orbit" class="btn btn-outline btn-sm">Xoay 3D</button>
+          <button type="button" id="p3d-zoom" class="btn btn-outline btn-sm">Phóng to 1.6×</button>
+          <button type="button" id="p3d-reset" class="btn btn-outline btn-sm">Đặt lại góc</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <div class="inset-band" style="margin-top:0;">
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);">
+            <span class="muted">Đơn giá bán niêm yết</span>
+            <strong id="p3d-sell" class="mono" style="color:var(--gold-600);font-size:1.08rem;">—</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed var(--border);">
+            <span class="muted">Đơn giá nhập gần nhất</span>
+            <strong id="p3d-buy" class="mono">—</strong>
+          </div>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;">
+            <span class="muted">Tồn kho hiện tại</span>
+            <strong id="p3d-stock" class="mono" style="color:var(--emerald);">—</strong>
+          </div>
+        </div>
+        <div style="font-size:0.84rem;">
+          <div style="font-weight:700;color:var(--obsidian);margin-bottom:4px;">Quy cách &amp; Chất liệu</div>
+          <div id="p3d-spec" style="color:var(--slate-700);">—</div>
+        </div>
+        <div style="font-size:0.84rem;">
+          <div style="font-weight:700;color:var(--obsidian);margin-bottom:4px;">Chế độ bảo hành</div>
+          <div id="p3d-warranty" style="color:var(--slate-700);">—</div>
+        </div>
+        <div style="font-size:0.83rem;color:var(--slate-500);line-height:1.55;" id="p3d-desc"></div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;margin-top:16px;padding-top:12px;border-top:1px solid #f0e8da;">
+      <button type="button" id="p3d-close-foot" class="btn btn-dark btn-sm">Đóng cửa sổ</button>
+    </div>
+  </div>
+</dialog>

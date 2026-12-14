@@ -1,0 +1,63 @@
+@model CustomersIndexViewModel
+@{
+    ViewData["Title"] = "Tra cứu khách hàng & lịch sử";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Tra cứu khách hàng &amp; Lịch sử giao dịch</h1>
+        <p class="page-subtitle">Hỗ trợ tìm kiếm theo tên hoặc số điện thoại chuẩn hóa (ví dụ nhập “0901 111 222” hoặc “+84901111222”).</p>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:240px;">
+        <label for="q">Tìm theo tên khách hàng hoặc số điện thoại</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Ví dụ: Nguyễn Hoàng Nam hoặc 0901 111 222..." />
+    </div>
+    <button type="submit" class="btn btn-dark">Tra cứu</button>
+    <a class="btn btn-outline" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Khách hàng</th>
+                    <th>Số điện thoại</th>
+                    <th class="text-right">Số phiếu bán</th>
+                    <th class="text-right">Số phiếu DV</th>
+                    <th class="text-right">Tổng đã duyệt</th>
+                    <th class="text-right">Chờ duyệt</th>
+                    <th>Giao dịch gần nhất</th>
+                    <th class="text-right">Lịch sử</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Customers.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center muted">Không tìm thấy khách hàng phù hợp.</td></tr>
+                }
+                else
+                {
+                    @foreach (var c in Model.Customers)
+                    {
+                        <tr>
+                            <td><strong>@c.CustomerName</strong></td>
+                            <td class="mono">@c.DisplayPhone</td>
+                            <td class="text-right mono">@c.SaleCount</td>
+                            <td class="text-right mono">@c.ServiceCount</td>
+                            <td class="text-right mono"><strong>@FormatHelper.Vnd(c.ApprovedSaleTotal + c.ApprovedServiceTotal)</strong></td>
+                            <td class="text-right mono muted">@FormatHelper.Vnd(c.PendingTotal)</td>
+                            <td class="mono">@FormatHelper.DateVn(c.LastActivityDate)</td>
+                            <td class="text-right">
+                                <a class="btn btn-primary btn-sm" asp-action="History" asp-route-phone="@c.NormalizedPhone">Xem lịch sử</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

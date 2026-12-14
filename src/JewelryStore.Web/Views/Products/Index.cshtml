@@ -1,0 +1,137 @@
+@model ProductsIndexViewModel
+@{
+    ViewData["Title"] = "Danh mục sản phẩm";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Danh mục sản phẩm Vàng Bạc Đá Quý</h1>
+        <p class="page-subtitle">Nhấn vào ảnh thu nhỏ để mở chế độ xem 3D &amp; thông số kiểm định. Sản phẩm đã phát sinh giao dịch không thể xóa vật lý.</p>
+    </div>
+    <div class="header-actions-group">
+        @if (Model.CanManageCatalog)
+        {
+            <a class="btn btn-primary" asp-action="Create">+ Thêm sản phẩm mới</a>
+        }
+        <a class="btn btn-outline" asp-controller="Categories" asp-action="Index">Loại SP &amp; Đơn vị tính</a>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:220px;">
+        <label for="q">Từ khóa (mã SP / tên sản phẩm)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Ví dụ: SP003, SJC, Kim cương..." />
+    </div>
+    <div class="form-group">
+        <label for="category">Loại sản phẩm</label>
+        <select id="category" name="category">
+            <option value="">Tất cả loại</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.CategoryId" selected="@(Model.CategoryFilter == c.CategoryId)">@c.CategoryName (@c.UnitName)</option>
+            }
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="status">Trạng thái</label>
+        <select id="status" name="status">
+            <option value="">Tất cả</option>
+            <option value="Đang kinh doanh" selected="@(Model.StatusFilter == "Đang kinh doanh")">Đang kinh doanh</option>
+            <option value="Ngừng kinh doanh" selected="@(Model.StatusFilter == "Ngừng kinh doanh")">Ngừng kinh doanh</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-dark">Lọc</button>
+    <a class="btn btn-outline" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Ảnh 3D</th>
+                    <th>Mã SP</th>
+                    <th>Tên sản phẩm &amp; Loại</th>
+                    <th>ĐVT</th>
+                    <th class="text-right">Giá nhập</th>
+                    <th class="text-right">Giá bán (%LN)</th>
+                    <th class="text-right">Tồn kho</th>
+                    <th>Trạng thái</th>
+                    @if (Model.CanManageCatalog)
+                    {
+                        <th class="text-right">Quản lý</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var p in Model.Products)
+                {
+                    var stockBadge = p.StockQuantity <= 0m ? "badge-danger" : (p.StockQuantity <= Model.LowStockThreshold ? "badge-warning" : "badge-success");
+                    <tr>
+                        <td>
+                            <button type="button"
+                                    class="thumb-btn"
+                                    title="Xem chi tiết 3D"
+                                    data-product-3d="1"
+                                    data-ma="@p.ProductId"
+                                    data-ten="@p.ProductName"
+                                    data-loai="@p.CategoryName"
+                                    data-img="@p.ImageUrl"
+                                    data-giamua="@FormatHelper.Vnd(p.PurchasePrice)"
+                                    data-giaban="@FormatHelper.Vnd(p.SalePrice)"
+                                    data-ton="@($"{FormatHelper.Qty(p.StockQuantity)} {p.UnitName}")"
+                                    data-spec="@p.Specification"
+                                    data-baohanh="@p.Warranty"
+                                    data-mota="@p.Description">
+                                <img src="@p.ImageUrl" alt="@p.ProductName" />
+                            </button>
+                        </td>
+                        <td class="code-mono">@p.ProductId</td>
+                        <td>
+                            <strong>@p.ProductName</strong>
+                            <div class="muted" style="font-size:0.76rem;">@p.CategoryName</div>
+                        </td>
+                        <td>
+                            @p.UnitName
+                            <span class="stock-meta-sub">@(p.AllowDecimal ? "Thập phân" : "Số nguyên")</span>
+                        </td>
+                        <td class="text-right mono">@FormatHelper.Vnd(p.PurchasePrice)</td>
+                        <td class="text-right mono">
+                            <strong style="color:var(--gold-700);">@FormatHelper.Vnd(p.SalePrice)</strong>
+                            <span class="stock-meta-sub">+@FormatHelper.Pct(p.ProfitMarginPercent)</span>
+                        </td>
+                        <td class="text-right">
+                            <span class="badge @stockBadge">@FormatHelper.Qty(p.StockQuantity) @p.UnitName</span>
+                        </td>
+                        <td><partial name="_StatusBadge" model="p.Status" /></td>
+                        @if (Model.CanManageCatalog)
+                        {
+                            <td class="text-right">
+                                <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                                    <a class="btn btn-outline btn-sm" asp-action="Edit" asp-route-id="@p.ProductId">Sửa</a>
+                                    <form asp-action="ToggleStatus" asp-route-id="@p.ProductId" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            @(p.Status == "Đang kinh doanh" ? "Ngừng KD" : "Mở bán lại")
+                                        </button>
+                                    </form>
+                                    @if (p.HasTransactions)
+                                    {
+                                        <button type="button" class="btn btn-danger btn-sm" disabled title="Đã phát sinh giao dịch — không thể xóa vật lý">Xóa</button>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@p.ProductId" method="post" style="margin:0;" onsubmit="return confirm('Xóa sản phẩm chưa phát sinh giao dịch này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

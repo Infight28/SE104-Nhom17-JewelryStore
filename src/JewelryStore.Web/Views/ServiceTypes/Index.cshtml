@@ -1,0 +1,97 @@
+@model ServiceTypesIndexViewModel
+@{
+    ViewData["Title"] = "Danh mục loại dịch vụ";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Danh mục loại dịch vụ &amp; Bảng giá</h1>
+        <p class="page-subtitle">Quản lý đơn giá niêm yết các dịch vụ chế tác, đánh bóng, xi mạ, chỉnh ni và khắc laser.</p>
+    </div>
+</div>
+
+@if (Model.CanManageCatalog)
+{
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Thêm loại dịch vụ mới</span></div>
+        <form asp-action="Create" method="post" class="inline-add-grid" style="margin-bottom:0;">
+            @Html.AntiForgeryToken()
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Tên loại dịch vụ <span class="req">*</span></label>
+                <input name="ServiceTypeName" type="text" required placeholder="Ví dụ: Kiểm định tuổi vàng quang phổ" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+                <label>Đơn giá niêm yết (VNĐ) <span class="req">*</span></label>
+                <input name="UnitPrice" type="number" min="0" step="10000" value="200000" required />
+            </div>
+            <button type="submit" class="btn btn-primary">+ Thêm dịch vụ</button>
+        </form>
+    </div>
+}
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã DV</th>
+                    <th>Tên loại dịch vụ</th>
+                    <th class="text-right">Đơn giá dịch vụ</th>
+                    <th>Trạng thái</th>
+                    @if (Model.CanManageCatalog)
+                    {
+                        <th class="text-right">Thao tác</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var st in Model.ServiceTypes)
+                {
+                    <tr>
+                        <td class="code-mono">@st.ServiceTypeId</td>
+                        <td><strong>@st.ServiceTypeName</strong></td>
+                        <td class="text-right">
+                            @if (Model.CanManageCatalog)
+                            {
+                                <form asp-action="UpdatePrice" asp-route-id="@st.ServiceTypeId" method="post" style="display:inline-flex;gap:6px;align-items:center;margin:0;">
+                                    @Html.AntiForgeryToken()
+                                    <input type="number" name="unitPrice" value="@st.UnitPrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="10000" style="width:130px;text-align:right;" />
+                                    <button type="submit" class="btn btn-outline btn-sm">Cập nhật giá</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <strong class="mono">@FormatHelper.Vnd(st.UnitPrice)</strong>
+                            }
+                        </td>
+                        <td><partial name="_StatusBadge" model="st.Status" /></td>
+                        @if (Model.CanManageCatalog)
+                        {
+                            <td class="text-right">
+                                <div style="display:inline-flex;gap:6px;">
+                                    <form asp-action="ToggleStatus" asp-route-id="@st.ServiceTypeId" method="post" style="margin:0;">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-outline btn-sm">
+                                            @(st.Status == "Đang hoạt động" ? "Ngừng" : "Mở lại")
+                                        </button>
+                                    </form>
+                                    @if (st.HasTransactions)
+                                    {
+                                        <button type="button" class="btn btn-danger btn-sm" disabled title="Đã phát sinh phiếu dịch vụ — không thể xóa vật lý">Xóa</button>
+                                    }
+                                    else
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@st.ServiceTypeId" method="post" style="margin:0;" onsubmit="return confirm('Xóa loại dịch vụ này?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

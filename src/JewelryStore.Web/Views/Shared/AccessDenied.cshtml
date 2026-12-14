@@ -1,0 +1,16 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+
+<div class="card" style="max-width:680px;margin:28px auto;text-align:center;padding:34px 28px;">
+    <span class="badge badge-danger" style="margin-bottom:12px;">HTTP 403 • TỪ CHỐI TRUY CẬP</span>
+    <h1 style="font-size:2rem;color:var(--obsidian);margin-bottom:10px;">Tài khoản chưa được cấp quyền cho chức năng này</h1>
+    <p class="muted" style="max-width:520px;margin:0 auto 20px;line-height:1.65;">
+        Hệ thống áp dụng kiểm soát phân quyền ở phía máy chủ và nguyên tắc tách biệt trách nhiệm (Segregation of Duties):
+        Quản lý không được lập/sửa/hủy 4 loại chứng từ; Nhân viên bán hàng chỉ lập phiếu bán &amp; dịch vụ; Nhân viên kho chỉ lập phiếu mua &amp; kiểm kê.
+    </p>
+    <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-primary" asp-controller="Dashboard" asp-action="Index">Quay về Tổng quan</a>
+        <a class="btn btn-outline" asp-controller="Inventory" asp-action="Lookup">Tra cứu sản phẩm &amp; tồn kho</a>
+    </div>
+</div>

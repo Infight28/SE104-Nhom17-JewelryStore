@@ -1,20 +1,190 @@
-<!doctype html>
+@inject IPreviewJewelryStore Store
+@{
+    var isAuth = User?.Identity?.IsAuthenticated == true;
+    var empId = User?.FindFirst(PreviewAuthConstants.ClaimEmployeeId)?.Value ?? "";
+    var currentUser = isAuth ? Store.GetUserById(empId) : null;
+    var perms = isAuth ? Store.GetEffectivePermissions(empId) : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    bool HasPerm(string key) => perms.Contains(key);
+    var canCreatePurchase = HasPerm(PreviewAuthConstants.PermCreatePurchase);
+    var canCreateSale = HasPerm(PreviewAuthConstants.PermCreateSale);
+    var canCreateService = HasPerm(PreviewAuthConstants.PermCreateService);
+    var canCreateStocktake = HasPerm(PreviewAuthConstants.PermCreateStocktake);
+    var canApprove = HasPerm(PreviewAuthConstants.PermApproveVouchers);
+    var canManageCatalog = HasPerm(PreviewAuthConstants.PermManageCatalog);
+    var canViewReports = HasPerm(PreviewAuthConstants.PermViewReports);
+    var canManageSettings = HasPerm(PreviewAuthConstants.PermManageSettings);
+    var canManagePermissions = HasPerm(PreviewAuthConstants.PermManagePermissions);
+    var hasVoucherCreateGroup = canCreatePurchase || canCreateSale || canCreateService || canCreateStocktake;
+    var hasSystemGroup = canManageSettings || canManagePermissions;
+    var pendingCount = canApprove ? Store.GetPendingApprovalCount() : 0;
+
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var storeSettings = Store.GetSettings();
+
+    string ActiveCls(params string[] controllers) =>
+        controllers.Any(c => string.Equals(c, currentController, StringComparison.OrdinalIgnoreCase)) ? "is-active" : "";
+
+    var avatarLetters = "ST";
+    if (!string.IsNullOrWhiteSpace(currentUser?.FullName))
+    {
+        var parts = currentUser.FullName.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        avatarLetters = parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpperInvariant()
+            : parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+    }
+}
+<!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>@ViewData["Title"] — SE104 Nhóm 17</title>
-  <style>
-    body { font: 16px system-ui; margin: 0; background: #faf8f4; color: #1e2430; }
-    header, main { margin: 0 auto; max-width: 950px; padding: 24px; }
-    header { display: flex; justify-content: space-between; gap: 20px; }
-    a { color: #8f6514; }
-    main { background: white; border-radius: 12px; border: 1px solid #eae1d0; }
-  </style>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@(ViewData["Title"] != null ? $"{ViewData["Title"]} — {storeSettings.StoreName}" : $"{storeSettings.StoreName} — Quản Lý Nội Bộ")</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@@0,500;0,600;0,700;1,500&family=Montserrat:wght@@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
-  <header><strong>SevenTeen Jewellers · Nhóm 17</strong><nav><a asp-controller="Home" asp-action="Index">Prototype</a> | <a asp-controller="Progress" asp-action="Index">Tiến độ</a></nav></header>
-  <main>@RenderBody()</main>
-  @await RenderSectionAsync("Scripts", required: false)
+@if (!isAuth || ViewData["StandaloneLayout"] as bool? == true)
+{
+    @RenderBody()
+}
+else
+{
+    <div class="studio-app">
+        <header class="studio-header no-print">
+            <div class="studio-masthead">
+                <a class="studio-brand" asp-controller="Dashboard" asp-action="Index">
+                    <span class="brand-seal">17</span>
+                    <span>
+                        <b>@storeSettings.StoreName</b>
+                        <small>Hệ thống quản lý nội bộ • ASP.NET Core MVC</small>
+                    </span>
+                </a>
+
+                <div class="studio-account">
+                    <div class="studio-avatar" aria-hidden="true">@avatarLetters</div>
+                    <div class="studio-user-meta">
+                        <strong>@(currentUser?.FullName ?? User?.Identity?.Name)</strong>
+                        <span>@(currentUser?.RoleDisplay ?? "") • @(currentUser?.EmployeeId ?? "")</span>
+                    </div>
+                    <a class="btn btn-ghost-light btn-sm" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
+                    <form asp-controller="Account" asp-action="Logout" method="post" style="margin:0;">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-ghost-light btn-sm">Đăng xuất</button>
+                    </form>
+                </div>
+            </div>
+
+            <nav class="studio-nav" aria-label="Điều hướng chính">
+                <a class="studio-navlink @ActiveCls("Dashboard")" asp-controller="Dashboard" asp-action="Index">
+                    <span>Tổng quan</span>
+                </a>
+
+                @if (canApprove)
+                {
+                    <a class="studio-navlink @ActiveCls("Approvals")" asp-controller="Approvals" asp-action="Index">
+                        <span>Duyệt phiếu</span>
+                        @if (pendingCount > 0)
+                        {
+                            <span class="nav-pill">@pendingCount</span>
+                        }
+                    </a>
+                }
+
+                @if (hasVoucherCreateGroup)
+                {
+                    <details class="nav-dropdown @((currentController is "Sales" or "Purchases" or "Services" or "Stocktakes") && currentAction is "Create" or "Edit" ? "is-active" : "")">
+                        <summary>Lập chứng từ ▾</summary>
+                        <div class="nav-popover">
+                            @if (canCreateSale)
+                            {
+                                <a asp-controller="Sales" asp-action="Create">Lập phiếu bán hàng</a>
+                            }
+                            @if (canCreateService)
+                            {
+                                <a asp-controller="Services" asp-action="Create">Lập phiếu dịch vụ</a>
+                            }
+                            @if (canCreatePurchase)
+                            {
+                                <a asp-controller="Purchases" asp-action="Create">Lập phiếu mua hàng (Nhập kho)</a>
+                            }
+                            @if (canCreateStocktake)
+                            {
+                                <a asp-controller="Stocktakes" asp-action="Create">Lập phiếu kiểm kê kho</a>
+                            }
+                        </div>
+                    </details>
+                }
+
+                <details class="nav-dropdown @ActiveCls("Inventory", "Customers", "Sales", "Purchases", "Services", "Stocktakes")">
+                    <summary>Tra cứu ▾</summary>
+                    <div class="nav-popover">
+                        <a asp-controller="Inventory" asp-action="Lookup">Tra cứu sản phẩm &amp; tồn kho</a>
+                        <a asp-controller="Customers" asp-action="Index">Tra cứu khách hàng &amp; lịch sử</a>
+                        <a asp-controller="Sales" asp-action="Index">Danh sách phiếu bán hàng</a>
+                        <a asp-controller="Purchases" asp-action="Index">Danh sách phiếu mua hàng</a>
+                        <a asp-controller="Services" asp-action="Index">Danh sách phiếu dịch vụ</a>
+                        <a asp-controller="Services" asp-action="StatusBoard">Tình trạng hạng mục dịch vụ</a>
+                        <a asp-controller="Stocktakes" asp-action="Index">Danh sách phiếu kiểm kê</a>
+                    </div>
+                </details>
+
+                <details class="nav-dropdown @ActiveCls("Products", "Categories", "Suppliers", "ServiceTypes")">
+                    <summary>@(canManageCatalog ? "Danh mục ▾" : "Xem danh mục ▾")</summary>
+                    <div class="nav-popover">
+                        <a asp-controller="Products" asp-action="Index">Sản phẩm vàng bạc đá quý</a>
+                        <a asp-controller="Categories" asp-action="Index">Loại sản phẩm &amp; Đơn vị tính</a>
+                        <a asp-controller="Suppliers" asp-action="Index">Nhà cung cấp</a>
+                        <a asp-controller="ServiceTypes" asp-action="Index">Loại dịch vụ &amp; Bảng giá</a>
+                    </div>
+                </details>
+
+                @if (canViewReports)
+                {
+                    <details class="nav-dropdown @ActiveCls("Reports")">
+                        <summary>Báo cáo ▾</summary>
+                        <div class="nav-popover">
+                            <a asp-controller="Reports" asp-action="Inventory">Báo cáo tồn kho &amp; Chốt kỳ</a>
+                            <a asp-controller="Reports" asp-action="Revenue">Báo cáo doanh thu (theo trạng thái)</a>
+                        </div>
+                    </details>
+                }
+
+                @if (hasSystemGroup)
+                {
+                    <details class="nav-dropdown @ActiveCls("Users", "Settings")">
+                        <summary>Hệ thống ▾</summary>
+                        <div class="nav-popover">
+                            @if (canManagePermissions)
+                            {
+                                <a asp-controller="Users" asp-action="Permissions">Phân quyền nhân sự</a>
+                            }
+                            @if (canManageSettings)
+                            {
+                                <a asp-controller="Settings" asp-action="Index">Quy định hệ thống (THAMSO)</a>
+                            }
+                        </div>
+                    </details>
+                }
+
+                <span class="nav-date">Hôm nay: @DateTime.Today.ToString("dd/MM/yyyy")</span>
+            </nav>
+        </header>
+
+        <main class="studio-main">
+            <partial name="_Alerts" />
+            @RenderBody()
+        </main>
+    </div>
+
+    <partial name="_Product3DModal" />
+}
+
+<script src="~/js/app.js" asp-append-version="true"></script>
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

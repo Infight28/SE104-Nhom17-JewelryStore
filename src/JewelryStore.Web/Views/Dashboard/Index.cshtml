@@ -1,0 +1,343 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Tổng quan điều hành";
+    var maxChartVal = Math.Max(1m, Model.RevenueSeries.Any() ? Model.RevenueSeries.Max(x => x.TotalRevenue) : 1m);
+}
+
+<div class="bullion-strip">
+    <span class="bullion-strip-title">Bảng giá vàng tham chiếu</span>
+    <div class="bullion-items">
+        @foreach (var q in Model.BullionQuotes)
+        {
+            <div class="bullion-item">
+                <span class="bullion-name">@q.Name (@q.Unit)</span>
+                <span class="bullion-prices">
+                    <span>Mua</span> @FormatHelper.Vnd(q.BuyPrice) • <span>Bán</span> <strong>@FormatHelper.Vnd(q.SellPrice)</strong>
+                </span>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="page-header">
+    <div>
+        <h1>Xin chào, @Model.CurrentUserFullName</h1>
+        <p class="page-subtitle">Vai trò: <strong>@Model.CurrentRoleDisplay</strong> • Kỳ hiện tại: @Model.CurrentMonthLabel</p>
+    </div>
+    <div class="header-actions-group">
+        @if (Model.CanApprove)
+        {
+            <a class="btn btn-primary" asp-controller="Approvals" asp-action="Index">
+                Duyệt chứng từ (@Model.PendingTotalCount)
+            </a>
+        }
+        @if (Model.CanCreateSale)
+        {
+            <a class="btn btn-primary" asp-controller="Sales" asp-action="Create">+ Lập phiếu bán hàng</a>
+        }
+        @if (Model.CanCreatePurchase)
+        {
+            <a class="btn btn-primary" asp-controller="Purchases" asp-action="Create">+ Lập phiếu mua hàng</a>
+        }
+        <a class="btn btn-outline" asp-controller="Inventory" asp-action="Lookup">Tra cứu tồn kho</a>
+    </div>
+</div>
+
+<section class="desk-hero">
+    <div class="revenue-sheet">
+        <div>
+            <div class="sheet-label">
+                <span>DOANH THU ĐÃ DUYỆT (@Model.CurrentMonthLabel.ToUpperInvariant())</span>
+                <span>CHỈ TÍNH PHIẾU ĐÃ DUYỆT</span>
+            </div>
+            <span class="revenue-number">@FormatHelper.Vnd(Model.ApprovedMonthRevenue)</span>
+            <p style="margin:0;color:#cbd4e3;font-size:0.84rem;">
+                Không cộng dồn chứng từ Chờ duyệt, Từ chối hoặc Đã hủy vào số liệu doanh thu thực nhận.
+            </p>
+        </div>
+        <div class="revenue-sheet-foot">
+            <span>Bán hàng (@Model.ApprovedSalesCount phiếu): <strong class="mono" style="color:var(--gold-200);">@FormatHelper.Vnd(Model.ApprovedSaleRevenue)</strong></span>
+            <span>Dịch vụ (@Model.ApprovedServicesCount phiếu): <strong class="mono" style="color:var(--gold-200);">@FormatHelper.Vnd(Model.ApprovedServiceRevenue)</strong></span>
+        </div>
+    </div>
+
+    <div class="desk-create">
+        <div class="desk-create-head">Thao tác nhanh theo quyền tài khoản</div>
+
+        @if (Model.CanApprove)
+        {
+            <a class="create-row" asp-controller="Approvals" asp-action="Index">
+                <span class="create-icon">✓</span>
+                <span>
+                    <strong>Hàng đợi duyệt chứng từ</strong>
+                    <small>@Model.PendingTotalCount phiếu đang chờ phê duyệt (Mua/Bán/Dịch vụ/Kiểm kê)</small>
+                </span>
+                <span class="create-plus">→</span>
+            </a>
+        }
+        @if (Model.CanManagePermissions)
+        {
+            <a class="create-row" asp-controller="Users" asp-action="Permissions">
+                <span class="create-icon">⚙</span>
+                <span>
+                    <strong>Phân quyền nhân sự</strong>
+                    <small>Cấp phát 10 quyền chi tiết &amp; giữ khóa tách biệt trách nhiệm</small>
+                </span>
+                <span class="create-plus">→</span>
+            </a>
+        }
+        @if (Model.CanViewReports)
+        {
+            <a class="create-row" asp-controller="Reports" asp-action="Inventory">
+                <span class="create-icon">▤</span>
+                <span>
+                    <strong>Báo cáo tồn kho &amp; Chốt kỳ kế toán</strong>
+                    <small>Xem tồn đầu – nhập – xuất – cuối kỳ và khóa sổ theo tháng</small>
+                </span>
+                <span class="create-plus">→</span>
+            </a>
+        }
+
+        @if (Model.CanCreateSale)
+        {
+            <a class="create-row" asp-controller="Sales" asp-action="Create">
+                <span class="create-icon">+</span>
+                <span>
+                    <strong>Lập phiếu bán hàng</strong>
+                    <small>Hiển thị tồn kho trực tiếp, kiểm tra đơn vị tính và tiền thối</small>
+                </span>
+                <span class="create-plus">+</span>
+            </a>
+        }
+        @if (Model.CanCreateService)
+        {
+            <a class="create-row" asp-controller="Services" asp-action="Create">
+                <span class="create-icon">✦</span>
+                <span>
+                    <strong>Lập phiếu dịch vụ</strong>
+                    <small>Tự động tính trả trước tối thiểu theo quy định cửa hàng</small>
+                </span>
+                <span class="create-plus">+</span>
+            </a>
+        }
+        @if (Model.CanCreatePurchase)
+        {
+            <a class="create-row" asp-controller="Purchases" asp-action="Create">
+                <span class="create-icon">↓</span>
+                <span>
+                    <strong>Lập phiếu mua hàng (Nhập kho)</strong>
+                    <small>Kiểm tra giá nhập dương, đơn vị tính và nhà cung cấp</small>
+                </span>
+                <span class="create-plus">+</span>
+            </a>
+        }
+        @if (Model.CanCreateStocktake)
+        {
+            <a class="create-row" asp-controller="Stocktakes" asp-action="Create">
+                <span class="create-icon">☑</span>
+                <span>
+                    <strong>Lập phiếu kiểm kê kho</strong>
+                    <small>Tính tồn hệ thống đúng tại ngày kiểm kê &amp; ghi nhận chênh lệch</small>
+                </span>
+                <span class="create-plus">+</span>
+            </a>
+        }
+
+        <a class="create-row" asp-controller="Customers" asp-action="Index">
+            <span class="create-icon">⌕</span>
+            <span>
+                <strong>Tra cứu khách hàng &amp; lịch sử giao dịch</strong>
+                <small>Tìm theo SĐT (chuẩn hóa khoảng trắng / +84) và xem toàn bộ phiếu</small>
+            </span>
+            <span class="create-plus">→</span>
+        </a>
+    </div>
+</section>
+
+<section class="desk-ribbon">
+    <a class="ribbon-card" asp-controller="@(Model.CanApprove ? "Approvals" : "Sales")" asp-action="Index">
+        <span class="ribbon-icon">!</span>
+        <span>
+            <span>Chứng từ chờ duyệt</span>
+            <b>@Model.PendingTotalCount phiếu</b>
+            <small>Mua @Model.PendingPurchaseCount • Bán @Model.PendingSaleCount • DV @Model.PendingServiceCount • KK @Model.PendingStocktakeCount</small>
+        </span>
+    </a>
+    <a class="ribbon-card" asp-controller="Inventory" asp-action="Lookup">
+        <span class="ribbon-icon">◆</span>
+        <span>
+            <span>Danh mục đang kinh doanh</span>
+            <b>@Model.TotalActiveProducts mã SP</b>
+            <small>Giá trị tồn: @FormatHelper.Vnd(Model.InventoryAssetValue)</small>
+        </span>
+    </a>
+    <a class="ribbon-card" asp-controller="Inventory" asp-action="Lookup" asp-route-stock="low">
+        <span class="ribbon-icon">▲</span>
+        <span>
+            <span>Cảnh báo sắp hết hàng</span>
+            <b>@Model.LowStockCount sản phẩm</b>
+            <small>Tồn kho thấp theo ngưỡng cấu hình</small>
+        </span>
+    </a>
+    <a class="ribbon-card" asp-controller="Services" asp-action="StatusBoard">
+        <span class="ribbon-icon">✧</span>
+        <span>
+            <span>Phiếu dịch vụ đang xử lý</span>
+            <b>@Model.OpenServicesCount phiếu</b>
+            <small>Theo dõi hạn giao &amp; thanh toán còn lại</small>
+        </span>
+    </a>
+</section>
+
+<div class="split-grid-wide">
+    <div class="card">
+        <div class="card-title">
+            <span class="card-title-left">Doanh thu đã duyệt 6 tháng gần nhất</span>
+            @if (Model.CanViewReports)
+            {
+                <a class="btn btn-outline btn-sm" asp-controller="Reports" asp-action="Revenue">Xem báo cáo chi tiết</a>
+            }
+        </div>
+        <svg class="atelier-chart-svg" viewBox="0 0 640 230" role="img" aria-label="Biểu đồ doanh thu 6 tháng">
+            <line x1="48" y1="30" x2="620" y2="30" class="chart-grid-line" />
+            <line x1="48" y1="85" x2="620" y2="85" class="chart-grid-line" />
+            <line x1="48" y1="140" x2="620" y2="140" class="chart-grid-line" />
+            <line x1="48" y1="192" x2="620" y2="192" class="chart-axis-line" />
+            @for (int i = 0; i < Model.RevenueSeries.Count; i++)
+            {
+                var pt = Model.RevenueSeries[i];
+                var barH = (int)Math.Round((double)(pt.TotalRevenue / maxChartVal) * 142.0);
+                if (pt.TotalRevenue > 0 && barH < 8) barH = 8;
+                var x = 72 + i * 92;
+                var y = 192 - barH;
+                var milText = pt.TotalRevenue >= 1_000_000m
+                    ? $"{(pt.TotalRevenue / 1_000_000m):0.#}tr"
+                    : (pt.TotalRevenue > 0 ? $"{(pt.TotalRevenue / 1_000m):0}k" : "0");
+                var curCls = pt.IsCurrent ? "is-current" : "";
+                <g>
+                    <rect x="@x" y="@y" width="46" height="@barH" rx="6" class="chart-bar @curCls" />
+                    <text x="@(x + 23)" y="@(y - 7)" text-anchor="middle" class="chart-bar-val @curCls">@milText</text>
+                    <text x="@(x + 23)" y="212" text-anchor="middle" class="chart-axis-label">@pt.Label</text>
+                </g>
+            }
+        </svg>
+        <div class="chart-legend">
+            <span><i class="legend-dot" style="background:#b28222;"></i>Tháng hiện tại</span>
+            <span><i class="legend-dot" style="background:#d6c5a3;"></i>Các tháng trước (Bán hàng + Dịch vụ đã duyệt)</span>
+        </div>
+    </div>
+
+    <div class="card">
+        @if (Model.CanApprove)
+        {
+            <div class="card-title">
+                <span class="card-title-left">Hàng đợi chờ duyệt</span>
+                <a class="btn btn-primary btn-sm" asp-controller="Approvals" asp-action="Index">Mở trung tâm duyệt</a>
+            </div>
+            @if (Model.PendingPreview.Count == 0)
+            {
+                <p class="muted">Hiện không có chứng từ nào đang chờ phê duyệt.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Mã phiếu</th>
+                                <th>Loại</th>
+                                <th>Người lập</th>
+                                <th class="text-right">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in Model.PendingPreview)
+                            {
+                                <tr>
+                                    <td class="code-mono">@item.VoucherId</td>
+                                    <td>@item.VoucherTypeLabel</td>
+                                    <td>@item.CreatorName</td>
+                                    <td class="text-right">
+                                        <a class="btn btn-outline btn-sm" href="@item.DetailUrl">Xem &amp; Duyệt</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="card-title">
+                <span class="card-title-left">Sản phẩm tồn kho thấp</span>
+                <a class="btn btn-outline btn-sm" asp-controller="Inventory" asp-action="Lookup" asp-route-stock="low">Xem tất cả</a>
+            </div>
+            @if (Model.LowStockProducts.Count == 0)
+            {
+                <p class="muted">Tất cả sản phẩm đang ở mức tồn kho an toàn.</p>
+            }
+            else
+            {
+                <div class="table-wrap">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Mã SP</th>
+                                <th>Sản phẩm</th>
+                                <th class="text-right">Tồn kho</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in Model.LowStockProducts)
+                            {
+                                <tr>
+                                    <td class="code-mono">@p.ProductId</td>
+                                    <td>@p.ProductName</td>
+                                    <td class="text-right">
+                                        <span class="badge badge-warning">@FormatHelper.Qty(p.StockQuantity) @p.UnitName</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title">
+        <span class="card-title-left">Chứng từ phát sinh gần đây</span>
+    </div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Loại chứng từ</th>
+                    <th>Ngày lập</th>
+                    <th>Khách hàng / Đối tác</th>
+                    <th class="text-right">Giá trị</th>
+                    <th>Trạng thái</th>
+                    <th class="text-right">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var r in Model.RecentVouchers)
+                {
+                    <tr>
+                        <td class="code-mono">@r.VoucherId</td>
+                        <td>@r.TypeLabel</td>
+                        <td class="mono">@FormatHelper.DateVn(r.VoucherDate)</td>
+                        <td>@r.Partner</td>
+                        <td class="text-right mono">@FormatHelper.Vnd(r.Amount)</td>
+                        <td><partial name="_StatusBadge" model="r.Status" /></td>
+                        <td class="text-right"><a class="btn btn-outline btn-sm" href="@r.DetailUrl">Xem phiếu</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

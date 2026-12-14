@@ -1,0 +1,27 @@
+@{
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+    var info = TempData["Info"] as string;
+    var warning = TempData["Warning"] as string;
+}
+@if (!string.IsNullOrWhiteSpace(success) || !string.IsNullOrWhiteSpace(error) || !string.IsNullOrWhiteSpace(info) || !string.IsNullOrWhiteSpace(warning))
+{
+    <div class="flash-list no-print">
+        @if (!string.IsNullOrWhiteSpace(success))
+        {
+            <div class="alert alert-success"><span>@success</span><button type="button" class="alert-close" aria-label="Đóng">×</button></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(error))
+        {
+            <div class="alert alert-error"><span>@error</span><button type="button" class="alert-close" aria-label="Đóng">×</button></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(warning))
+        {
+            <div class="alert alert-warning"><span>@warning</span><button type="button" class="alert-close" aria-label="Đóng">×</button></div>
+        }
+        @if (!string.IsNullOrWhiteSpace(info))
+        {
+            <div class="alert alert-info"><span>@info</span><button type="button" class="alert-close" aria-label="Đóng">×</button></div>
+        }
+    </div>
+}

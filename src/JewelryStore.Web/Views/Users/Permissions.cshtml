@@ -1,0 +1,85 @@
+@model PermissionMatrixViewModel
+@{
+    ViewData["Title"] = "Phân quyền nhân sự";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Quản lý &amp; Cấp phát phân quyền nhân sự</h1>
+        <p class="page-subtitle">Quản lý có thể điều chỉnh 10 quyền chi tiết cho nhân viên. Quy tắc tách biệt trách nhiệm luôn khóa cứng 4 quyền lập chứng từ trên tài khoản Quản lý.</p>
+    </div>
+</div>
+
+<div class="notice">
+    <span>
+        <strong>Nguyên tắc tách biệt trách nhiệm (Segregation of Duties):</strong>
+        Tài khoản vai trò <strong>Quản lý cửa hàng</strong> chỉ thực hiện giám sát, duyệt phiếu, phân quyền và quản trị danh mục/báo cáo —
+        <strong>không bao giờ được bật 4 quyền lập/sửa/hủy phiếu</strong> (Mua hàng, Bán hàng, Dịch vụ, Kiểm kê) để bảo đảm truy vết trách nhiệm minh bạch.
+        Tất cả các vai trò đều có quyền <strong>Tra cứu</strong>.
+    </span>
+</div>
+
+@foreach (var user in Model.Users)
+{
+    var isManager = user.Role == PreviewAuthConstants.RoleManager;
+    <div class="card">
+        <div class="card-title">
+            <span class="card-title-left">
+                <span>@user.FullName</span>
+                <span class="badge badge-gold">@user.RoleDisplay</span>
+                <span class="code-mono muted">@user.EmployeeId (@user.Username)</span>
+            </span>
+            <form asp-action="ResetDefault" method="post" style="margin:0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="employeeId" value="@user.EmployeeId" />
+                <button type="submit" class="btn btn-outline btn-sm">Khôi phục mặc định vai trò</button>
+            </form>
+        </div>
+
+        <form asp-action="UpdatePermissions" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="employeeId" value="@user.EmployeeId" />
+
+            <div class="perm-grid">
+                @foreach (var perm in Model.AllPermissions)
+                {
+                    var isLockedOff = isManager && Model.ManagerLockedOutKeys.Contains(perm.Key);
+                    var isChecked = !isLockedOff && user.EffectivePermissions.Contains(perm.Key);
+                    var isLockedOn = isManager && perm.Key == PreviewAuthConstants.PermManagePermissions;
+
+                    <label class="perm-item @(isLockedOff ? "is-locked-off" : "")">
+                        @if (isLockedOff)
+                        {
+                            <input type="checkbox" disabled="disabled" />
+                            <span>
+                                <strong>@perm.Label</strong>
+                                <span class="stock-meta-sub">Khóa cứng OFF đối với Quản lý (chống xung đột lợi ích)</span>
+                            </span>
+                        }
+                        else if (isLockedOn)
+                        {
+                            <input type="checkbox" checked="checked" disabled="disabled" />
+                            <input type="hidden" name="permissions" value="@perm.Key" />
+                            <span>
+                                <strong>@perm.Label</strong>
+                                <span class="stock-meta-sub">Luôn bật cho Quản lý hệ thống</span>
+                            </span>
+                        }
+                        else
+                        {
+                            <input type="checkbox" name="permissions" value="@perm.Key" checked="@isChecked" />
+                            <span>
+                                <strong>@perm.Label</strong>
+                                <span class="stock-meta-sub">Nhóm: @perm.Group</span>
+                            </span>
+                        }
+                    </label>
+                }
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Lưu phân quyền cho @user.FullName</button>
+            </div>
+        </form>
+    </div>
+}

@@ -1,0 +1,117 @@
+@model StocktakeDetailViewModel
+@{
+    ViewData["Title"] = $"Chi tiết phiếu kiểm kê {Model.Voucher.VoucherId}";
+    var returnUrl = $"/Stocktakes/Details/{Model.Voucher.VoucherId}";
+}
+
+<div class="page-header no-print">
+    <div>
+        <h1>Phiếu kiểm kê kho @Model.Voucher.VoucherId</h1>
+        <p class="page-subtitle">Ngày kiểm kê: @FormatHelper.DateVn(Model.Voucher.StocktakeDate) • Người lập: @Model.Voucher.CreatorName</p>
+    </div>
+    <div class="header-actions-group">
+        <partial name="_StatusBadge" model="Model.Voucher.Status" />
+        <button type="button" class="btn btn-dark" onclick="window.print()">In biên bản A4</button>
+        <a class="btn btn-outline" asp-action="Index">Danh sách</a>
+    </div>
+</div>
+
+@if (Model.CanApprove)
+{
+    <div class="approve-panel no-print">
+        <div>
+            <strong>Phiếu kiểm kê đang chờ Quản lý phê duyệt</strong>
+            <span>Khi duyệt, hệ thống sẽ áp dụng các điều chỉnh chênh lệch tồn kho theo biên bản kiểm kê này.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+            <form asp-controller="Approvals" asp-action="Approve" method="post" style="margin:0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="voucherType" value="stocktake" />
+                <input type="hidden" name="voucherId" value="@Model.Voucher.VoucherId" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-success btn-sm">Phê duyệt kiểm kê</button>
+            </form>
+            <form asp-controller="Approvals" asp-action="Reject" method="post" style="display:flex;gap:6px;margin:0;">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="voucherType" value="stocktake" />
+                <input type="hidden" name="voucherId" value="@Model.Voucher.VoucherId" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <input type="text" name="reason" placeholder="Nhập lý do từ chối *" required minlength="3" style="width:220px;" />
+                <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+            </form>
+        </div>
+    </div>
+}
+
+<div class="card">
+    <div class="voucher-sheet-head">
+        <div class="voucher-sheet-brand">@Model.Store.StoreName</div>
+        <div class="muted">@Model.Store.Address • Hotline: @Model.Store.Phone</div>
+        <div class="voucher-sheet-title">BIÊN BẢN KIỂM KÊ KHO</div>
+        <div class="mono">Số phiếu: <strong>@Model.Voucher.VoucherId</strong> • Tồn kho tại ngày: <strong>@FormatHelper.DateVn(Model.Voucher.StocktakeDate)</strong></div>
+    </div>
+
+    <div class="form-grid" style="margin-bottom:16px;">
+        <div><span class="muted">Người thực hiện:</span><br /><strong>@Model.Voucher.CreatorName</strong></div>
+        <div><span class="muted">Số sản phẩm kiểm kê:</span><br /><strong class="mono">@Model.Voucher.TotalItems mã SP</strong></div>
+        <div><span class="muted">Số sản phẩm chênh lệch:</span><br /><span class="badge @(Model.Voucher.DiffCount == 0 ? "badge-success" : "badge-danger")">@Model.Voucher.DiffCount sản phẩm</span></div>
+        <div><span class="muted">Trạng thái:</span><br /><partial name="_StatusBadge" model="Model.Voucher.Status" /></div>
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Voucher.Note))
+    {
+        <p style="margin:0 0 14px;"><strong>Ghi chú:</strong> @Model.Voucher.Note</p>
+    }
+    @if (!string.IsNullOrWhiteSpace(Model.Voucher.RejectReason))
+    {
+        <div class="alert alert-warning" style="margin-bottom:16px;">
+            <span><strong>Lý do từ chối:</strong> @Model.Voucher.RejectReason</span>
+        </div>
+    }
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã SP</th>
+                    <th>Tên sản phẩm</th>
+                    <th>ĐVT</th>
+                    <th class="text-right">Tồn hệ thống</th>
+                    <th class="text-right">Tồn thực tế</th>
+                    <th class="text-right">Chênh lệch</th>
+                    <th>Lý do chênh lệch</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.Lines)
+                {
+                    var isDiff = Math.Abs(l.Difference) > 0.0001m;
+                    <tr>
+                        <td class="code-mono">@l.ProductId</td>
+                        <td><strong>@l.ProductName</strong></td>
+                        <td>@l.UnitName</td>
+                        <td class="text-right mono">@FormatHelper.Qty(l.SystemQuantity)</td>
+                        <td class="text-right mono">@FormatHelper.Qty(l.ActualQuantity)</td>
+                        <td class="text-right mono" style="font-weight:700;color:@(isDiff ? "var(--ruby)" : "var(--emerald)");">
+                            @(l.Difference > 0 ? $"+{FormatHelper.Qty(l.Difference)}" : FormatHelper.Qty(l.Difference))
+                        </td>
+                        <td>@(string.IsNullOrWhiteSpace(l.Reason) ? "Khớp số liệu" : l.Reason)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="signature-grid">
+        <div class="signature-box">
+            <strong>Nhân viên kiểm kê (Kho)</strong>
+            <span>@Model.Voucher.CreatorName</span>
+            <div class="signature-space"></div>
+        </div>
+        <div class="signature-box">
+            <strong>Quản lý phê duyệt</strong>
+            <span>@(Model.Voucher.ApproverName ?? "Chưa phê duyệt") @(Model.Voucher.ApprovedAt != null ? $"• {FormatHelper.DateVn(Model.Voucher.ApprovedAt)}" : "")</span>
+            <div class="signature-space"></div>
+        </div>
+    </div>
+</div>

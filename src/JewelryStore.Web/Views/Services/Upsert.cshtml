@@ -1,0 +1,162 @@
+@model ServiceUpsertViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? $"Sửa phiếu dịch vụ {Model.VoucherId}" : "Lập phiếu dịch vụ";
+    var defaultDelivery = DateOnly.FromDateTime(DateTime.Today.AddDays(3)).ToString("yyyy-MM-dd");
+}
+
+<div class="page-header">
+    <div>
+        <h1>@(Model.IsEdit ? $"Sửa phiếu dịch vụ {Model.VoucherId}" : "Lập phiếu dịch vụ")</h1>
+        <p class="page-subtitle">Áp dụng quy định trả trước tối thiểu <strong>@FormatHelper.Pct(Model.MinPrepayPercent)</strong> cho từng hạng mục dịch vụ.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a>
+    </div>
+</div>
+
+<div class="card">
+    <form asp-action="Save" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="IsEdit" />
+        <input type="hidden" asp-for="VoucherId" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Số phiếu dịch vụ</label>
+                <input type="text" value="@Model.VoucherId" readonly />
+            </div>
+            <div class="form-group">
+                <label asp-for="VoucherDate">Ngày lập phiếu <span class="req">*</span></label>
+                <input asp-for="VoucherDate" type="date" required />
+            </div>
+            <div class="form-group">
+                <label for="quick-customer-select">Chọn nhanh khách hàng cũ</label>
+                <select id="quick-customer-select">
+                    <option value="">-- Nhập khách hàng mới --</option>
+                    @foreach (var c in Model.Customers)
+                    {
+                        <option value="@c.NormalizedPhone" data-ten="@c.CustomerName" data-sdt="@c.DisplayPhone">@c.CustomerName – @c.DisplayPhone</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label asp-for="CustomerName">Tên khách hàng <span class="req">*</span></label>
+                <input asp-for="CustomerName" required placeholder="Họ tên khách hàng" />
+            </div>
+            <div class="form-group">
+                <label asp-for="CustomerPhone">Số điện thoại <span class="req">*</span></label>
+                <input asp-for="CustomerPhone" type="tel" required placeholder="0901111222" />
+            </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+            <h3 style="font-size:1.25rem;color:var(--obsidian);">Chi tiết hạng mục dịch vụ <span class="req">*</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addVoucherRow('service-items-body','service-row-tpl')">+ Thêm hạng mục</button>
+        </div>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th style="min-width:220px;">Loại dịch vụ <span class="req">*</span></th>
+                        <th class="text-right">Đơn giá DV</th>
+                        <th style="width:120px;">Chi phí riêng</th>
+                        <th class="text-right">Đơn giá ĐT</th>
+                        <th style="width:82px;">SL <span class="req">*</span></th>
+                        <th class="text-right">Thành tiền</th>
+                        <th style="width:150px;">Trả trước <span class="req">*</span></th>
+                        <th class="text-right">Còn lại</th>
+                        <th style="width:138px;">Ngày giao <span class="req">*</span></th>
+                        <th class="text-center" style="width:50px;">Xóa</th>
+                    </tr>
+                </thead>
+                <tbody id="service-items-body" data-ratio="@Model.MinPrepayPercent.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                    @for (int i = 0; i < Model.Items.Count; i++)
+                    {
+                        var line = Model.Items[i];
+                        <tr>
+                            <td>
+                                <select name="Items[@i].ServiceTypeId" class="js-service-select" required>
+                                    <option value="">-- Chọn loại dịch vụ --</option>
+                                    @foreach (var st in Model.ServiceTypes)
+                                    {
+                                        <option value="@st.ServiceTypeId"
+                                                selected="@(line.ServiceTypeId == st.ServiceTypeId)"
+                                                data-dongia="@st.UnitPrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)">
+                                            @st.ServiceTypeName (@FormatHelper.Vnd(st.UnitPrice))
+                                        </option>
+                                    }
+                                </select>
+                            </td>
+                            <td class="text-right mono cell-dgdv">0 ₫</td>
+                            <td>
+                                <input type="number" name="Items[@i].ExtraCost" class="js-extra" value="@line.ExtraCost.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="10000" />
+                            </td>
+                            <td class="text-right mono cell-dgdt">0 ₫</td>
+                            <td>
+                                <input type="number" name="Items[@i].Quantity" class="js-qty" value="@line.Quantity" min="1" step="1" required />
+                            </td>
+                            <td class="text-right mono cell-thanhtien">0 ₫</td>
+                            <td>
+                                <input type="number" name="Items[@i].PrepaidAmount" class="js-prepay" data-touched="@(line.PrepaidAmount > 0 ? "1" : "")" value="@line.PrepaidAmount.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" min="0" step="10000" required />
+                                <span class="stock-meta-sub cell-min-hint">Tối thiểu @FormatHelper.Pct(Model.MinPrepayPercent)</span>
+                            </td>
+                            <td class="text-right mono cell-conlai">0 ₫</td>
+                            <td>
+                                <input type="date" name="Items[@i].DeliveryDate" value="@(string.IsNullOrWhiteSpace(line.DeliveryDate) ? defaultDelivery : line.DeliveryDate)" required />
+                            </td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-danger btn-sm" onclick="removeVoucherRow(this)">✕</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="5" class="text-right">Tổng cộng phiếu dịch vụ:</th>
+                        <th class="text-right mono" id="voucher-total" style="color:var(--gold-700);">0 ₫</th>
+                        <th class="text-right mono" id="voucher-prepaid" style="color:var(--emerald);">0 ₫</th>
+                        <th class="text-right mono" id="voucher-remain" style="color:var(--ruby);">0 ₫</th>
+                        <th colspan="2"></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" asp-action="Index">Hủy</a>
+            <button type="submit" class="btn btn-primary">@(Model.IsEdit ? "Lưu cập nhật phiếu dịch vụ" : "Lưu & Gửi duyệt phiếu dịch vụ")</button>
+        </div>
+    </form>
+</div>
+
+<template id="service-row-tpl">
+    <tr>
+        <td>
+            <select name="Items[0].ServiceTypeId" class="js-service-select" required>
+                <option value="">-- Chọn loại dịch vụ --</option>
+                @foreach (var st in Model.ServiceTypes)
+                {
+                    <option value="@st.ServiceTypeId" data-dongia="@st.UnitPrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)">
+                        @st.ServiceTypeName (@FormatHelper.Vnd(st.UnitPrice))
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="text-right mono cell-dgdv">0 ₫</td>
+        <td><input type="number" name="Items[0].ExtraCost" class="js-extra" value="0" min="0" step="10000" /></td>
+        <td class="text-right mono cell-dgdt">0 ₫</td>
+        <td><input type="number" name="Items[0].Quantity" class="js-qty" value="1" min="1" step="1" required /></td>
+        <td class="text-right mono cell-thanhtien">0 ₫</td>
+        <td>
+            <input type="number" name="Items[0].PrepaidAmount" class="js-prepay" value="0" min="0" step="10000" required />
+            <span class="stock-meta-sub cell-min-hint">Tối thiểu @FormatHelper.Pct(Model.MinPrepayPercent)</span>
+        </td>
+        <td class="text-right mono cell-conlai">0 ₫</td>
+        <td><input type="date" name="Items[0].DeliveryDate" value="@defaultDelivery" required /></td>
+        <td class="text-center"><button type="button" class="btn btn-danger btn-sm" onclick="removeVoucherRow(this)">✕</button></td>
+    </tr>
+</template>

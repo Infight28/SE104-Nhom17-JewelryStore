@@ -1,0 +1,100 @@
+@model PurchaseIndexViewModel
+@{
+    ViewData["Title"] = "Danh sách phiếu mua hàng";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Phiếu mua hàng (Nhập kho)</h1>
+        <p class="page-subtitle">Tra cứu chứng từ nhập kho theo mã phiếu, nhà cung cấp, SĐT, khoảng ngày và trạng thái duyệt.</p>
+    </div>
+    <div class="header-actions-group">
+        @if (Model.CanCreate)
+        {
+            <a class="btn btn-primary" asp-action="Create">+ Lập phiếu mua hàng</a>
+        }
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:200px;">
+        <label for="q">Từ khóa (mã phiếu, NCC, SĐT, người lập)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Ví dụ: PM20261202, SJC..." />
+    </div>
+    <div class="form-group">
+        <label for="supplier">Nhà cung cấp</label>
+        <select id="supplier" name="supplier">
+            <option value="">Tất cả NCC</option>
+            @foreach (var s in Model.Suppliers)
+            {
+                <option value="@s.SupplierId" selected="@(Model.SupplierFilter == s.SupplierId)">@s.SupplierName</option>
+            }
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="status">Trạng thái</label>
+        <select id="status" name="status">
+            <option value="">Tất cả</option>
+            <option value="Chờ duyệt" selected="@(Model.StatusFilter == "Chờ duyệt")">Chờ duyệt</option>
+            <option value="Đã duyệt" selected="@(Model.StatusFilter == "Đã duyệt")">Đã duyệt</option>
+            <option value="Từ chối" selected="@(Model.StatusFilter == "Từ chối")">Từ chối</option>
+            <option value="Đã hủy" selected="@(Model.StatusFilter == "Đã hủy")">Đã hủy</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="fromDate">Từ ngày</label>
+        <input id="fromDate" name="fromDate" type="date" value="@Model.FromDate" />
+    </div>
+    <div class="form-group">
+        <label for="toDate">Đến ngày</label>
+        <input id="toDate" name="toDate" type="date" value="@Model.ToDate" />
+    </div>
+    <button type="submit" class="btn btn-dark">Tra cứu</button>
+    <a class="btn btn-outline" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Ngày lập</th>
+                    <th>Nhà cung cấp</th>
+                    <th>Người lập</th>
+                    <th class="text-right">Số dòng</th>
+                    <th class="text-right">Tổng tiền nhập</th>
+                    <th>Trạng thái</th>
+                    <th class="text-right">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Purchases.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center muted">Không có phiếu mua hàng phù hợp bộ lọc.</td></tr>
+                }
+                else
+                {
+                    @foreach (var pm in Model.Purchases)
+                    {
+                        <tr>
+                            <td class="code-mono">@pm.VoucherId</td>
+                            <td class="mono">@FormatHelper.DateVn(pm.VoucherDate)</td>
+                            <td>
+                                <strong>@pm.SupplierName</strong>
+                                <div class="muted" style="font-size:0.75rem;">@pm.SupplierPhone</div>
+                            </td>
+                            <td>@pm.CreatorName</td>
+                            <td class="text-right mono">@pm.LineCount</td>
+                            <td class="text-right mono"><strong>@FormatHelper.Vnd(pm.TotalAmount)</strong></td>
+                            <td><partial name="_StatusBadge" model="pm.Status" /></td>
+                            <td class="text-right">
+                                <a class="btn btn-outline btn-sm" asp-action="Details" asp-route-id="@pm.VoucherId">Xem phiếu</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

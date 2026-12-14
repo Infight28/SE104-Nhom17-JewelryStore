@@ -1,0 +1,176 @@
+@model SaleUpsertViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? $"Sửa phiếu bán hàng {Model.VoucherId}" : "Lập phiếu bán hàng";
+}
+
+<div class="page-header">
+    <div>
+        <h1>@(Model.IsEdit ? $"Sửa phiếu bán hàng {Model.VoucherId}" : "Lập phiếu bán hàng")</h1>
+        <p class="page-subtitle">Hiển thị tồn kho khả dụng trực tiếp từng sản phẩm; chặn bán âm kho và tự động kiểm tra số nguyên/thập phân theo ĐVT.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a>
+    </div>
+</div>
+
+<div class="card">
+    <form asp-action="Save" method="post">
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="IsEdit" />
+        <input type="hidden" asp-for="VoucherId" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label>Số phiếu bán hàng</label>
+                <input type="text" value="@Model.VoucherId" readonly />
+            </div>
+            <div class="form-group">
+                <label asp-for="VoucherDate">Ngày lập phiếu <span class="req">*</span></label>
+                <input asp-for="VoucherDate" type="date" required />
+            </div>
+            <div class="form-group">
+                <label for="quick-customer-select">Chọn nhanh khách hàng cũ (tùy chọn)</label>
+                <select id="quick-customer-select">
+                    <option value="">-- Nhập khách hàng mới --</option>
+                    @foreach (var c in Model.Customers)
+                    {
+                        <option value="@c.NormalizedPhone" data-ten="@c.CustomerName" data-sdt="@c.DisplayPhone">@c.CustomerName – @c.DisplayPhone</option>
+                    }
+                </select>
+            </div>
+            <div class="form-group">
+                <label asp-for="CustomerName">Tên khách hàng <span class="req">*</span></label>
+                <input asp-for="CustomerName" required placeholder="Nhập họ tên khách hàng" />
+                <span asp-validation-for="CustomerName" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="CustomerPhone">Số điện thoại <span class="req">*</span></label>
+                <input asp-for="CustomerPhone" type="tel" required placeholder="0901111222" />
+                <span asp-validation-for="CustomerPhone" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="PaymentMethod">Phương thức thanh toán <span class="req">*</span></label>
+                <select asp-for="PaymentMethod" id="sale-pttt">
+                    <option value="Tiền mặt">Tiền mặt</option>
+                    <option value="Chuyển khoản">Chuyển khoản</option>
+                </select>
+            </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:10px;flex-wrap:wrap;">
+            <h3 style="font-size:1.25rem;color:var(--obsidian);">Danh sách sản phẩm bán <span class="req">*</span></h3>
+            <button type="button" class="btn btn-outline btn-sm" onclick="addVoucherRow('sale-items-body','sale-row-tpl')">+ Thêm dòng sản phẩm</button>
+        </div>
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th style="min-width:260px;">Sản phẩm <span class="req">*</span></th>
+                        <th>Loại SP</th>
+                        <th>ĐVT</th>
+                        <th style="min-width:155px;">Tồn kho khả dụng</th>
+                        <th style="width:115px;">Số lượng <span class="req">*</span></th>
+                        <th class="text-right">Đơn giá bán</th>
+                        <th class="text-right">Thành tiền</th>
+                        <th class="text-center" style="width:55px;">Xóa</th>
+                    </tr>
+                </thead>
+                <tbody id="sale-items-body" data-minton="@Model.LowStockThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                    @for (int i = 0; i < Model.Items.Count; i++)
+                    {
+                        var line = Model.Items[i];
+                        <tr>
+                            <td>
+                                <select name="Items[@i].ProductId" class="js-product-select" required>
+                                    <option value="">-- Chọn sản phẩm --</option>
+                                    @foreach (var p in Model.Products)
+                                    {
+                                        var avail = Model.AvailableStockMap.TryGetValue(p.ProductId, out var sVal) ? sVal : p.StockQuantity;
+                                        <option value="@p.ProductId"
+                                                selected="@(line.ProductId == p.ProductId)"
+                                                data-loai="@p.CategoryName"
+                                                data-dvt="@p.UnitName"
+                                                data-decimal="@(p.AllowDecimal ? "1" : "0")"
+                                                data-giaban="@p.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)"
+                                                data-ton="@avail.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                                            @p.ProductId – @p.ProductName (Còn @FormatHelper.Qty(avail) @p.UnitName)
+                                        </option>
+                                    }
+                                </select>
+                            </td>
+                            <td class="cell-loai muted">—</td>
+                            <td class="cell-dvt">—</td>
+                            <td class="cell-ton">—</td>
+                            <td>
+                                <input type="number" name="Items[@i].Quantity" class="js-qty" value="@line.Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0.001" step="any" required />
+                            </td>
+                            <td class="text-right mono cell-giaban">0 ₫</td>
+                            <td class="text-right mono cell-thanhtien">0 ₫</td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-danger btn-sm" onclick="removeVoucherRow(this)">✕</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="6" class="text-right">Tổng tiền thanh toán:</th>
+                        <th class="text-right mono" id="voucher-total" data-raw="0" style="color:var(--gold-700);font-size:1.08rem;">0 ₫</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <div class="inset-band">
+            <div class="form-grid">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label asp-for="AmountReceived">Số tiền khách đưa (VNĐ) <span class="req">*</span></label>
+                    <input asp-for="AmountReceived" id="sale-so-tien-nhan" type="number" min="0" step="1000" data-touched="@(Model.IsEdit ? "1" : "")" required />
+                </div>
+                <div class="form-group" style="margin-bottom:0;justify-content:center;">
+                    <label>Tiền thối lại cho khách</label>
+                    <div id="sale-tien-thua" class="mono" style="font-size:1.18rem;font-weight:700;color:var(--emerald);">0 ₫</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" asp-action="Index">Hủy</a>
+            <button type="submit" class="btn btn-primary">@(Model.IsEdit ? "Lưu cập nhật phiếu bán" : "Lưu & Gửi duyệt phiếu bán")</button>
+        </div>
+    </form>
+</div>
+
+<template id="sale-row-tpl">
+    <tr>
+        <td>
+            <select name="Items[0].ProductId" class="js-product-select" required>
+                <option value="">-- Chọn sản phẩm --</option>
+                @foreach (var p in Model.Products)
+                {
+                    var avail = Model.AvailableStockMap.TryGetValue(p.ProductId, out var sVal) ? sVal : p.StockQuantity;
+                    <option value="@p.ProductId"
+                            data-loai="@p.CategoryName"
+                            data-dvt="@p.UnitName"
+                            data-decimal="@(p.AllowDecimal ? "1" : "0")"
+                            data-giaban="@p.SalePrice.ToString("0", System.Globalization.CultureInfo.InvariantCulture)"
+                            data-ton="@avail.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                        @p.ProductId – @p.ProductName (Còn @FormatHelper.Qty(avail) @p.UnitName)
+                    </option>
+                }
+            </select>
+        </td>
+        <td class="cell-loai muted">—</td>
+        <td class="cell-dvt">—</td>
+        <td class="cell-ton">—</td>
+        <td><input type="number" name="Items[0].Quantity" class="js-qty" value="1" min="1" step="any" required /></td>
+        <td class="text-right mono cell-giaban">0 ₫</td>
+        <td class="text-right mono cell-thanhtien">0 ₫</td>
+        <td class="text-center"><button type="button" class="btn btn-danger btn-sm" onclick="removeVoucherRow(this)">✕</button></td>
+    </tr>
+</template>

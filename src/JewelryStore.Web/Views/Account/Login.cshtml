@@ -1,0 +1,120 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập hệ thống";
+    ViewData["StandaloneLayout"] = true;
+}
+
+<div class="login-screen">
+    <div class="login-shell">
+        <section class="login-showcase">
+            <div>
+                <span class="badge badge-gold" style="background:rgba(216,181,106,0.22);color:var(--gold-200);border:1px solid rgba(216,181,106,0.4);">
+                    SEVENTEEN JEWELLERS • NHÓM 17 SE104
+                </span>
+                <h1>Quản lý <em>Vàng Bạc &amp; Đá Quý</em> chuẩn mực</h1>
+                <p>
+                    Cổng nghiệp vụ nội bộ ASP.NET Core MVC dành cho Quản lý, Nhân viên bán hàng và Nhân viên kho.
+                    Áp dụng phân quyền server-side, duyệt chứng từ 2 cấp và kiểm soát kỳ kế toán.
+                </p>
+            </div>
+
+            <div class="login-3d-stage">
+                <div class="login-3d-card">
+                    <div class="diamond-3d-scene" aria-hidden="true">
+                        <div class="diamond-3d-spin">
+                            <div class="diamond-3d-facet"></div>
+                            <div class="diamond-3d-facet"></div>
+                            <div class="diamond-3d-facet"></div>
+                        </div>
+                    </div>
+                    <div class="login-3d-frame">
+                        <div class="glare-layer"></div>
+                        <img src="~/images/hero-showcase.jpg" alt="SevenTeen Jewellers Obsidian Gold Showcase" />
+                        <div class="login-3d-caption">
+                            <div style="font-size:0.7rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold-200);font-weight:700;">
+                                HỆ THỐNG NỘI BỘ 3 VAI TRÒ
+                            </div>
+                            <div style="font-family:var(--font-serif);font-size:1.35rem;color:#fff;font-weight:600;">
+                                Tách biệt trách nhiệm lập &amp; duyệt chứng từ
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.76rem;color:#cbd4e3;">
+                <span>17 Lê Lợi, Q.1, TP.HCM • 028 3822 1717</span>
+                <div style="display:flex;gap:12px;">
+                    <a asp-controller="Home" asp-action="Prototype" style="color:var(--gold-200);text-decoration:underline;">Xem Prototype gốc</a>
+                    <a asp-controller="Progress" asp-action="Index" style="color:var(--gold-200);text-decoration:underline;">Tiến độ dự án</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="login-form-side">
+            <div style="margin-bottom:18px;">
+                <div style="font-size:0.74rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-600);font-weight:700;">
+                    ĐĂNG NHẬP NHÂN SỰ
+                </div>
+                <h2 style="font-size:1.95rem;color:var(--obsidian);margin-top:4px;">SevenTeen Jewellers</h2>
+                <p class="muted" style="margin:4px 0 0;">Vui lòng đăng nhập đúng tài khoản vai trò được cấp.</p>
+            </div>
+
+            <partial name="_Alerts" />
+
+            <form asp-controller="Account" asp-action="Login" method="post" novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+                <div class="form-group">
+                    <label asp-for="Username">Tên đăng nhập <span class="req">*</span></label>
+                    <input asp-for="Username" id="login-username" autocomplete="username" placeholder="Nhập tài khoản (admin / nhanvien / kho)" required />
+                    <span asp-validation-for="Username" class="field-validation-error"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="Password">Mật khẩu <span class="req">*</span></label>
+                    <input asp-for="Password" id="login-password" type="password" autocomplete="current-password" placeholder="Nhập mật khẩu" required />
+                    <span asp-validation-for="Password" class="field-validation-error"></span>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:11px 16px;margin-top:6px;">
+                    Đăng nhập hệ thống
+                </button>
+            </form>
+
+            <div class="inset-band" style="margin-top:20px;">
+                <div style="font-size:0.73rem;font-weight:700;color:var(--obsidian);text-transform:uppercase;letter-spacing:0.06em;">
+                    Tài khoản demo nhanh theo vai trò
+                </div>
+                <div class="demo-role-grid">
+                    <button type="button" class="demo-role-btn" onclick="fillDemoLogin('admin','admin123')">
+                        <strong>Quản lý</strong>
+                        <small>admin / admin123</small>
+                    </button>
+                    <button type="button" class="demo-role-btn" onclick="fillDemoLogin('nhanvien','nhanvien123')">
+                        <strong>NV Bán hàng</strong>
+                        <small>nhanvien / nhanvien123</small>
+                    </button>
+                    <button type="button" class="demo-role-btn" onclick="fillDemoLogin('kho','kho123')">
+                        <strong>NV Kho</strong>
+                        <small>kho / kho123</small>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        function fillDemoLogin(u, p) {
+            const uEl = document.getElementById("login-username");
+            const pEl = document.getElementById("login-password");
+            if (uEl) uEl.value = u;
+            if (pEl) pEl.value = p;
+        }
+    </script>
+}

@@ -1,0 +1,97 @@
+@model StocktakeCreateViewModel
+@{
+    ViewData["Title"] = "Lập phiếu kiểm kê kho";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Lập phiếu kiểm kê kho</h1>
+        <p class="page-subtitle">Khi chọn ngày kiểm kê quá khứ hoặc hiện tại, hệ thống tự động tải lại tồn kho hệ thống đúng tại ngày đó và kiểm tra khóa kỳ kế toán.</p>
+    </div>
+    <div class="header-actions-group">
+        <span id="stocktake-diff-count" class="badge badge-success">Tất cả đều khớp</span>
+        <a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a>
+    </div>
+</div>
+
+<div id="stocktake-lock-alert" class="alert alert-error" style="display:@(Model.IsPeriodLocked ? "flex" : "none");margin-bottom:16px;">
+    <span>Kỳ kế toán của ngày @FormatHelper.DateVn(Model.StocktakeDate) đã khóa sổ — không thể lưu phiếu kiểm kê.</span>
+</div>
+
+<div class="card">
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="stocktake-date-input">Ngày kiểm kê <span class="req">*</span></label>
+                <input id="stocktake-date-input" name="stocktakeDate" type="date" value="@Model.StocktakeDate" required />
+                <span class="stock-meta-sub">Đang tính tồn kho hệ thống tại ngày: <strong id="stocktake-date-label">@FormatHelper.DateVn(Model.StocktakeDate)</strong></span>
+            </div>
+            <div class="form-group" style="grid-column: span 2;">
+                <label for="note">Ghi chú đợt kiểm kê</label>
+                <input id="note" name="note" type="text" value="@Model.Note" placeholder="Ví dụ: Kiểm kê cuối tuần khu vực quầy vàng 24K & kim cương" />
+            </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã SP</th>
+                        <th>Tên sản phẩm</th>
+                        <th>ĐVT</th>
+                        <th class="text-right">Tồn hệ thống tại ngày kiểm</th>
+                        <th style="width:130px;">Tồn thực tế <span class="req">*</span></th>
+                        <th class="text-right">Chênh lệch</th>
+                        <th style="min-width:230px;">Lý do chênh lệch (bắt buộc nếu lệch)</th>
+                    </tr>
+                </thead>
+                <tbody id="stocktake-items-body" data-api="/Stocktakes/StockAsOf">
+                    @for (int i = 0; i < Model.Lines.Count; i++)
+                    {
+                        var l = Model.Lines[i];
+                        <tr data-masp="@l.ProductId"
+                            data-ton="@l.SystemQuantity.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                            data-decimal="@(l.AllowDecimal ? "1" : "0")"
+                            data-dvt="@l.UnitName">
+                            <td class="code-mono">
+                                @l.ProductId
+                                <input type="hidden" name="items[@i].ProductId" value="@l.ProductId" />
+                            </td>
+                            <td>
+                                <strong>@l.ProductName</strong>
+                                <div class="muted" style="font-size:0.75rem;">@l.CategoryName</div>
+                            </td>
+                            <td>
+                                @l.UnitName
+                                <span class="stock-meta-sub">@(l.AllowDecimal ? "Thập phân" : "Nguyên")</span>
+                            </td>
+                            <td class="text-right mono cell-sys-ton">@FormatHelper.Qty(l.SystemQuantity)</td>
+                            <td>
+                                <input type="number"
+                                       name="items[@i].ActualQuantity"
+                                       class="js-actual"
+                                       value="@l.ActualQuantity.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                       min="0"
+                                       step="@(l.AllowDecimal ? "0.001" : "1")"
+                                       required />
+                            </td>
+                            <td class="text-right mono cell-diff">0</td>
+                            <td>
+                                <input type="text" name="items[@i].Reason" class="js-reason" value="@l.Reason" placeholder="Khớp số liệu" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" asp-action="Index">Hủy</a>
+            <button type="submit" id="stocktake-submit-btn" class="btn btn-primary" disabled="@Model.IsPeriodLocked">Lưu &amp; Gửi duyệt phiếu kiểm kê</button>
+        </div>
+    </form>
+</div>

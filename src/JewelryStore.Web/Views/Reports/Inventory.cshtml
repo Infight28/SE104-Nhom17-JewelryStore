@@ -1,0 +1,152 @@
+@model InventoryReportViewModel
+@{
+    ViewData["Title"] = $"Báo cáo tồn kho tháng {Model.Month:D2}/{Model.Year}";
+}
+
+<div class="page-header no-print">
+    <div>
+        <h1>Báo cáo tồn kho tháng @($"{Model.Month:D2}/{Model.Year}")</h1>
+        <p class="page-subtitle">Tổng hợp Tồn đầu – Nhập – Bán – Tồn cuối (chỉ tính chứng từ Đã duyệt) và quản lý Chốt / Khóa kỳ kế toán.</p>
+    </div>
+    <div class="header-actions-group">
+        <partial name="_StatusBadge" model="Model.PeriodStatus" />
+        <button type="button" class="btn btn-dark" onclick="window.print()">In báo cáo A4</button>
+    </div>
+</div>
+
+<div class="filter-bar no-print">
+    <form method="get" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0;">
+        <div class="form-group">
+            <label for="month">Tháng</label>
+            <select id="month" name="month">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    <option value="@m" selected="@(Model.Month == m)">Tháng @m</option>
+                }
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="year">Năm</label>
+            <select id="year" name="year">
+                @for (int y = DateTime.Today.Year - 1; y <= DateTime.Today.Year + 1; y++)
+                {
+                    <option value="@y" selected="@(Model.Year == y)">@y</option>
+                }
+            </select>
+        </div>
+        <button type="submit" class="btn btn-dark">Xem kỳ</button>
+    </form>
+
+    @if (Model.CanManagePeriod)
+    {
+        <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            @if (Model.PeriodStatus == "Mở")
+            {
+                <form asp-action="ChangePeriod" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="month" value="@Model.Month" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <input type="hidden" name="periodAction" value="close" />
+                    <button type="submit" class="btn btn-outline btn-sm">Chốt kỳ</button>
+                </form>
+                <form asp-action="ChangePeriod" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="month" value="@Model.Month" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <input type="hidden" name="periodAction" value="lock" />
+                    <button type="submit" class="btn btn-danger btn-sm">Khóa sổ kỳ</button>
+                </form>
+            }
+            else if (Model.PeriodStatus == "Đã chốt")
+            {
+                <form asp-action="ChangePeriod" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="month" value="@Model.Month" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <input type="hidden" name="periodAction" value="lock" />
+                    <button type="submit" class="btn btn-danger btn-sm">Khóa sổ kỳ</button>
+                </form>
+                <form asp-action="ChangePeriod" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="month" value="@Model.Month" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <input type="hidden" name="periodAction" value="reopen" />
+                    <button type="submit" class="btn btn-outline btn-sm">Mở lại kỳ</button>
+                </form>
+            }
+            else
+            {
+                <form asp-action="ChangePeriod" method="post" style="margin:0;">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="month" value="@Model.Month" />
+                    <input type="hidden" name="year" value="@Model.Year" />
+                    <input type="hidden" name="periodAction" value="reopen" />
+                    <button type="submit" class="btn btn-primary btn-sm">Mở khóa kỳ kế toán</button>
+                </form>
+            }
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="voucher-sheet-head">
+        <div class="voucher-sheet-brand">@Model.Store.StoreName</div>
+        <div class="muted">@Model.Store.Address • Hotline: @Model.Store.Phone</div>
+        <div class="voucher-sheet-title">BÁO CÁO TỒN KHO THÁNG @($"{Model.Month:D2}/{Model.Year}")</div>
+        <div>
+            Trạng thái kỳ: <partial name="_StatusBadge" model="Model.PeriodStatus" />
+            @if (!string.IsNullOrWhiteSpace(Model.ClosedByName))
+            {
+                <span class="muted"> • Cập nhật bởi @Model.ClosedByName (@FormatHelper.DateVn(Model.ClosedAt))</span>
+            }
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>STT</th>
+                    <th>Mã SP</th>
+                    <th>Sản phẩm</th>
+                    <th>ĐVT</th>
+                    <th class="text-right">Tồn đầu</th>
+                    <th class="text-right">SL Mua vào</th>
+                    <th class="text-right">SL Bán ra</th>
+                    <th class="text-right">Tồn cuối</th>
+                    <th class="text-right">Giá trị tồn cuối</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (int i = 0; i < Model.Rows.Count; i++)
+                {
+                    var r = Model.Rows[i];
+                    <tr>
+                        <td class="mono">@(i + 1)</td>
+                        <td class="code-mono">@r.ProductId</td>
+                        <td>
+                            <strong>@r.ProductName</strong>
+                            <div class="muted" style="font-size:0.74rem;">@r.CategoryName</div>
+                        </td>
+                        <td>@r.UnitName</td>
+                        <td class="text-right mono">@FormatHelper.Qty(r.OpeningStock)</td>
+                        <td class="text-right mono" style="color:var(--emerald);">@FormatHelper.Qty(r.PurchasedQuantity)</td>
+                        <td class="text-right mono" style="color:var(--ruby);">@FormatHelper.Qty(r.SoldQuantity)</td>
+                        <td class="text-right mono"><strong>@FormatHelper.Qty(r.ClosingStock)</strong></td>
+                        <td class="text-right mono">@FormatHelper.Vnd(r.ClosingValue)</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th colspan="4" class="text-right">Tổng cộng kỳ @($"{Model.Month:D2}/{Model.Year}"):</th>
+                    <th class="text-right mono">@FormatHelper.Qty(Model.TotalOpening)</th>
+                    <th class="text-right mono" style="color:var(--emerald);">@FormatHelper.Qty(Model.TotalPurchased)</th>
+                    <th class="text-right mono" style="color:var(--ruby);">@FormatHelper.Qty(Model.TotalSold)</th>
+                    <th class="text-right mono">@FormatHelper.Qty(Model.TotalClosing)</th>
+                    <th class="text-right mono" style="color:var(--gold-700);">@FormatHelper.Vnd(Model.TotalClosingValue)</th>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>

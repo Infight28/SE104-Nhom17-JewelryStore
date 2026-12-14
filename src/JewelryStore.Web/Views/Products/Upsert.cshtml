@@ -1,0 +1,87 @@
+@model ProductUpsertViewModel
+@{
+    ViewData["Title"] = Model.IsEdit ? $"Cập nhật sản phẩm {Model.ProductId}" : "Thêm sản phẩm mới";
+}
+
+<div class="page-header">
+    <div>
+        <h1>@(Model.IsEdit ? $"Cập nhật sản phẩm {Model.ProductId}" : "Thêm sản phẩm mới")</h1>
+        <p class="page-subtitle">Đơn vị tính và % lợi nhuận tự động đồng bộ theo Loại sản phẩm đã chọn.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a>
+    </div>
+</div>
+
+<div class="card">
+    <form asp-action="Save" method="post" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" asp-for="IsEdit" />
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors"></div>
+
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="ProductId">Mã sản phẩm</label>
+                <input asp-for="ProductId" readonly />
+            </div>
+
+            <div class="form-group">
+                <label asp-for="ProductName">Tên sản phẩm <span class="req">*</span></label>
+                <input asp-for="ProductName" required placeholder="Nhập tên sản phẩm vàng bạc đá quý" />
+                <span asp-validation-for="ProductName" class="field-validation-error"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="CategoryId">Loại sản phẩm <span class="req">*</span></label>
+                <select asp-for="CategoryId" required>
+                    <option value="">-- Chọn loại sản phẩm --</option>
+                    @foreach (var c in Model.Categories)
+                    {
+                        <option value="@c.CategoryId">@c.CategoryName (ĐVT: @c.UnitName • +@FormatHelper.Pct(c.ProfitMarginPercent))</option>
+                    }
+                </select>
+                <span asp-validation-for="CategoryId" class="field-validation-error"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="PurchasePrice">Đơn giá nhập chuẩn (VNĐ) <span class="req">*</span></label>
+                <input asp-for="PurchasePrice" type="number" min="1" step="1000" required />
+                <span asp-validation-for="PurchasePrice" class="field-validation-error"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="ImageUrl">Ảnh trưng bày 3D</label>
+                <select asp-for="ImageUrl">
+                    @foreach (var img in Model.AvailableImages)
+                    {
+                        <option value="@img">@img.Replace("/images/", "")</option>
+                    }
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Warranty">Chế độ bảo hành</label>
+                <input asp-for="Warranty" placeholder="Bảo hành làm sạch & đánh bóng trọn đời" />
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Specification">Quy cách &amp; Chất liệu</label>
+            <input asp-for="Specification" placeholder="Ví dụ: Vàng 18K 750 • Trọng lượng 1.5 chỉ • Đính kim cương GIA" />
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Description">Mô tả chi tiết</label>
+            <textarea asp-for="Description" rows="3" placeholder="Thông tin chi tiết về chế tác, chứng thư kiểm định..."></textarea>
+        </div>
+
+        <div class="form-actions">
+            <a class="btn btn-outline" asp-action="Index">Hủy</a>
+            <button type="submit" class="btn btn-primary">Lưu sản phẩm</button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

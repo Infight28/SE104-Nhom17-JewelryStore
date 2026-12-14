@@ -1,0 +1,11 @@
+@* Client-side validation tự nhiên (HTML5 Constraint Validation + app.js) kết hợp Server ModelState *@
+<script>
+  document.addEventListener("submit", function (e) {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement) || form.noValidate) return;
+    if (!form.checkValidity()) {
+      e.preventDefault();
+      form.reportValidity();
+    }
+  }, true);
+</script>

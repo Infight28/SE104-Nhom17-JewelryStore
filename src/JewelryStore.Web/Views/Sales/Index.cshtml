@@ -1,0 +1,92 @@
+@model SaleIndexViewModel
+@{
+    ViewData["Title"] = "Danh sách phiếu bán hàng";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Phiếu bán hàng</h1>
+        <p class="page-subtitle">Hỗ trợ tra cứu theo mã phiếu, tên khách hàng, số điện thoại (tự chuẩn hóa khoảng trắng / dấu chấm / +84), ngày lập và trạng thái.</p>
+    </div>
+    <div class="header-actions-group">
+        @if (Model.CanCreate)
+        {
+            <a class="btn btn-primary" asp-action="Create">+ Lập phiếu bán hàng</a>
+        }
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:220px;">
+        <label for="q">Từ khóa (mã phiếu, khách hàng, SĐT)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Ví dụ: PB20261201 hoặc 0901 111 222..." />
+    </div>
+    <div class="form-group">
+        <label for="status">Trạng thái</label>
+        <select id="status" name="status">
+            <option value="">Tất cả</option>
+            <option value="Chờ duyệt" selected="@(Model.StatusFilter == "Chờ duyệt")">Chờ duyệt</option>
+            <option value="Đã duyệt" selected="@(Model.StatusFilter == "Đã duyệt")">Đã duyệt</option>
+            <option value="Từ chối" selected="@(Model.StatusFilter == "Từ chối")">Từ chối</option>
+            <option value="Đã hủy" selected="@(Model.StatusFilter == "Đã hủy")">Đã hủy</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="fromDate">Từ ngày</label>
+        <input id="fromDate" name="fromDate" type="date" value="@Model.FromDate" />
+    </div>
+    <div class="form-group">
+        <label for="toDate">Đến ngày</label>
+        <input id="toDate" name="toDate" type="date" value="@Model.ToDate" />
+    </div>
+    <button type="submit" class="btn btn-dark">Tra cứu</button>
+    <a class="btn btn-outline" asp-action="Index">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Ngày lập</th>
+                    <th>Khách hàng</th>
+                    <th>Số điện thoại</th>
+                    <th>Thanh toán</th>
+                    <th class="text-right">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-right">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Sales.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center muted">Không tìm thấy phiếu bán hàng phù hợp.</td></tr>
+                }
+                else
+                {
+                    @foreach (var pb in Model.Sales)
+                    {
+                        <tr>
+                            <td class="code-mono">@pb.VoucherId</td>
+                            <td class="mono">@FormatHelper.DateVn(pb.VoucherDate)</td>
+                            <td>
+                                <strong>@pb.CustomerName</strong>
+                                <div class="muted" style="font-size:0.75rem;">Lập bởi: @pb.CreatorName</div>
+                            </td>
+                            <td class="mono">
+                                <a asp-controller="Customers" asp-action="History" asp-route-phone="@pb.CustomerPhone" style="text-decoration:underline;">@pb.CustomerPhone</a>
+                            </td>
+                            <td>@pb.PaymentMethod</td>
+                            <td class="text-right mono"><strong>@FormatHelper.Vnd(pb.TotalAmount)</strong></td>
+                            <td><partial name="_StatusBadge" model="pb.Status" /></td>
+                            <td class="text-right">
+                                <a class="btn btn-outline btn-sm" asp-action="Details" asp-route-id="@pb.VoucherId">Xem phiếu</a>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

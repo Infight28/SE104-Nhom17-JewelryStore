@@ -1,0 +1,119 @@
+@model CustomerHistoryViewModel
+@{
+    ViewData["Title"] = $"Lịch sử khách hàng {Model.Customer.CustomerName}";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Lịch sử hoạt động: @Model.Customer.CustomerName</h1>
+        <p class="page-subtitle">Số điện thoại: <strong class="mono">@Model.Customer.DisplayPhone</strong> • Giao dịch gần nhất: @FormatHelper.DateVn(Model.Customer.LastActivityDate)</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-action="Index">Quay lại tra cứu khách hàng</a>
+    </div>
+</div>
+
+<div class="ledger-strip">
+    <div class="ledger-metric">
+        <div class="kpi-label">Phiếu bán hàng</div>
+        <div class="kpi-value">@Model.Customer.SaleCount phiếu</div>
+        <div class="kpi-hint">Đã duyệt: @FormatHelper.Vnd(Model.Customer.ApprovedSaleTotal)</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Phiếu dịch vụ</div>
+        <div class="kpi-value">@Model.Customer.ServiceCount phiếu</div>
+        <div class="kpi-hint">Đã duyệt: @FormatHelper.Vnd(Model.Customer.ApprovedServiceTotal)</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Tổng chi tiêu đã duyệt</div>
+        <div class="kpi-value accent-gold">@FormatHelper.Vnd(Model.Customer.ApprovedSaleTotal + Model.Customer.ApprovedServiceTotal)</div>
+        <div class="kpi-hint">Chưa tính phiếu Chờ duyệt / Đã hủy</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Chứng từ đang chờ duyệt</div>
+        <div class="kpi-value accent-sapphire">@FormatHelper.Vnd(Model.Customer.PendingTotal)</div>
+        <div class="kpi-hint">Sẽ cộng khi Quản lý phê duyệt</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title"><span class="card-title-left">Lịch sử phiếu bán hàng (@Model.Sales.Count)</span></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Ngày lập</th>
+                    <th>Phương thức</th>
+                    <th class="text-right">Số dòng</th>
+                    <th class="text-right">Tổng tiền</th>
+                    <th>Trạng thái</th>
+                    <th class="text-right">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Sales.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-center muted">Khách hàng chưa có phiếu bán hàng.</td></tr>
+                }
+                else
+                {
+                    @foreach (var s in Model.Sales)
+                    {
+                        <tr>
+                            <td class="code-mono">@s.VoucherId</td>
+                            <td class="mono">@FormatHelper.DateVn(s.VoucherDate)</td>
+                            <td>@s.PaymentMethod</td>
+                            <td class="text-right mono">@s.LineCount</td>
+                            <td class="text-right mono"><strong>@FormatHelper.Vnd(s.TotalAmount)</strong></td>
+                            <td><partial name="_StatusBadge" model="s.Status" /></td>
+                            <td class="text-right"><a class="btn btn-outline btn-sm" asp-controller="Sales" asp-action="Details" asp-route-id="@s.VoucherId">Xem phiếu</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title"><span class="card-title-left">Lịch sử phiếu dịch vụ (@Model.Services.Count)</span></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Mã phiếu</th>
+                    <th>Ngày lập</th>
+                    <th class="text-right">Tổng tiền</th>
+                    <th class="text-right">Đã trả</th>
+                    <th class="text-right">Còn lại</th>
+                    <th>Tiến độ</th>
+                    <th>Duyệt</th>
+                    <th class="text-right">Chi tiết</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model.Services.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-center muted">Khách hàng chưa có phiếu dịch vụ.</td></tr>
+                }
+                else
+                {
+                    @foreach (var v in Model.Services)
+                    {
+                        <tr>
+                            <td class="code-mono">@v.VoucherId</td>
+                            <td class="mono">@FormatHelper.DateVn(v.VoucherDate)</td>
+                            <td class="text-right mono"><strong>@FormatHelper.Vnd(v.TotalAmount)</strong></td>
+                            <td class="text-right mono" style="color:var(--emerald);">@FormatHelper.Vnd(v.TotalPrepaid)</td>
+                            <td class="text-right mono" style="color:@(v.TotalRemaining > 0 ? "var(--ruby)" : "var(--slate-500)");">@FormatHelper.Vnd(v.TotalRemaining)</td>
+                            <td><partial name="_StatusBadge" model="v.ProgressStatus" /></td>
+                            <td><partial name="_StatusBadge" model="v.ApprovalStatus" /></td>
+                            <td class="text-right"><a class="btn btn-outline btn-sm" asp-controller="Services" asp-action="Details" asp-route-id="@v.VoucherId">Xem phiếu</a></td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

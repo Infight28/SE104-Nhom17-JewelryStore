@@ -1,0 +1,95 @@
+@model ApprovalQueueViewModel
+@{
+    ViewData["Title"] = "Trung tâm duyệt chứng từ";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Trung tâm duyệt chứng từ</h1>
+        <p class="page-subtitle">Quản lý xem xét, phê duyệt hoặc từ chối (kèm lý do bắt buộc) các phiếu mua, bán, dịch vụ và kiểm kê.</p>
+    </div>
+    <div class="header-actions-group">
+        <span class="badge badge-warning">Đang chờ duyệt: @Model.TotalPendingCount phiếu</span>
+    </div>
+</div>
+
+<div class="filter-bar">
+    <a class="btn btn-sm @(Model.FilterType == "all" ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-type="all">Tất cả (@Model.TotalPendingCount)</a>
+    <a class="btn btn-sm @(Model.FilterType == "purchase" ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-type="purchase">Phiếu mua hàng (@Model.PurchasePendingCount)</a>
+    <a class="btn btn-sm @(Model.FilterType == "sale" ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-type="sale">Phiếu bán hàng (@Model.SalePendingCount)</a>
+    <a class="btn btn-sm @(Model.FilterType == "service" ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-type="service">Phiếu dịch vụ (@Model.ServicePendingCount)</a>
+    <a class="btn btn-sm @(Model.FilterType == "stocktake" ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-type="stocktake">Phiếu kiểm kê (@Model.StocktakePendingCount)</a>
+</div>
+
+<div class="card">
+    @if (Model.Items.Count == 0)
+    {
+        <div class="notice" style="margin-bottom:0;">
+            <span>Hiện không có chứng từ nào đang ở trạng thái Chờ duyệt trong bộ lọc này.</span>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã phiếu</th>
+                        <th>Loại phiếu</th>
+                        <th>Ngày lập</th>
+                        <th>Đối tác / Nội dung</th>
+                        <th>Người lập</th>
+                        <th class="text-right">Giá trị</th>
+                        <th>Thao tác duyệt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td class="code-mono"><a href="@item.DetailUrl" style="text-decoration:underline;">@item.VoucherId</a></td>
+                            <td><span class="badge badge-gold">@item.VoucherTypeLabel</span></td>
+                            <td class="mono">@FormatHelper.DateVn(item.VoucherDate)</td>
+                            <td>
+                                <strong>@item.PartnerName</strong>
+                                <div class="muted" style="font-size:0.76rem;">@item.DetailSummary</div>
+                            </td>
+                            <td>@item.CreatorName</td>
+                            <td class="text-right mono">@(item.VoucherType == "stocktake" ? "Kiểm kê kho" : FormatHelper.Vnd(item.TotalAmount))</td>
+                            <td>
+                                <div style="display:flex;flex-direction:column;gap:6px;min-width:240px;">
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <a class="btn btn-outline btn-sm" href="@item.DetailUrl">Chi tiết</a>
+                                        @if (item.CanCurrentUserApprove)
+                                        {
+                                            <form asp-action="Approve" method="post" style="margin:0;">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="voucherType" value="@item.VoucherType" />
+                                                <input type="hidden" name="voucherId" value="@item.VoucherId" />
+                                                <button type="submit" class="btn btn-success btn-sm">Duyệt phiếu</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-muted">Không tự duyệt</span>
+                                        }
+                                    </div>
+                                    @if (item.CanCurrentUserApprove)
+                                    {
+                                        <form asp-action="Reject" method="post" style="display:flex;gap:6px;margin:0;">
+                                            @Html.AntiForgeryToken()
+                                            <input type="hidden" name="voucherType" value="@item.VoucherType" />
+                                            <input type="hidden" name="voucherId" value="@item.VoucherId" />
+                                            <input type="text" name="reason" placeholder="Lý do từ chối *" required minlength="3" style="padding:5px 8px;font-size:0.78rem;" />
+                                            <button type="submit" class="btn btn-danger btn-sm">Từ chối</button>
+                                        </form>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

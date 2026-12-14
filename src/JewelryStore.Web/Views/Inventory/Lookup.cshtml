@@ -1,0 +1,99 @@
+@model InventoryLookupViewModel
+@{
+    ViewData["Title"] = "Tra cứu sản phẩm & tồn kho";
+}
+
+<div class="page-header">
+    <div>
+        <h1>Tra cứu sản phẩm &amp; Tồn kho</h1>
+        <p class="page-subtitle">Toàn bộ nhân sự (Quản lý, Bán hàng, Kho) đều có thể tra cứu tồn kho trực tiếp, giá bán niêm yết và xem mô hình 3D sản phẩm.</p>
+    </div>
+    <div class="header-actions-group">
+        <span class="badge badge-gold">Hiển thị @Model.TotalMatching sản phẩm • Giá trị tồn: @FormatHelper.Vnd(Model.TotalInventoryValue)</span>
+    </div>
+</div>
+
+<form method="get" class="filter-bar">
+    <div class="form-group" style="flex:1;min-width:220px;">
+        <label for="q">Từ khóa (mã SP, tên, loại)</label>
+        <input id="q" name="q" type="text" value="@Model.Query" placeholder="Tìm sản phẩm trong kho..." />
+    </div>
+    <div class="form-group">
+        <label for="category">Loại sản phẩm</label>
+        <select id="category" name="category">
+            <option value="">Tất cả loại</option>
+            @foreach (var c in Model.Categories)
+            {
+                <option value="@c.CategoryId" selected="@(Model.CategoryFilter == c.CategoryId)">@c.CategoryName</option>
+            }
+        </select>
+    </div>
+    <div class="form-group">
+        <label for="stock">Mức tồn kho</label>
+        <select id="stock" name="stock">
+            <option value="all" selected="@(Model.StockFilter == "all")">Tất cả</option>
+            <option value="low" selected="@(Model.StockFilter == "low")">Sắp hết (≤ @FormatHelper.Qty(Model.LowStockThreshold))</option>
+            <option value="out" selected="@(Model.StockFilter == "out")">Hết hàng (= 0)</option>
+        </select>
+    </div>
+    <button type="submit" class="btn btn-dark">Tra cứu</button>
+    <a class="btn btn-outline" asp-action="Lookup">Đặt lại</a>
+</form>
+
+<div class="card">
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>3D</th>
+                    <th>Mã SP</th>
+                    <th>Sản phẩm</th>
+                    <th>ĐVT</th>
+                    <th class="text-right">Giá bán niêm yết</th>
+                    <th class="text-right">Tồn đầu tháng</th>
+                    <th class="text-right">Nhập tháng</th>
+                    <th class="text-right">Bán tháng</th>
+                    <th class="text-right">Tồn khả dụng</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.Items)
+                {
+                    var p = row.Product;
+                    var badge = row.ClosingStock <= 0m ? "badge-danger" : (row.ClosingStock <= Model.LowStockThreshold ? "badge-warning" : "badge-success");
+                    <tr>
+                        <td>
+                            <button type="button"
+                                    class="thumb-btn"
+                                    title="Xem 3D"
+                                    data-product-3d="1"
+                                    data-ma="@p.ProductId"
+                                    data-ten="@p.ProductName"
+                                    data-loai="@p.CategoryName"
+                                    data-img="@p.ImageUrl"
+                                    data-giamua="@FormatHelper.Vnd(p.PurchasePrice)"
+                                    data-giaban="@FormatHelper.Vnd(p.SalePrice)"
+                                    data-ton="@($"{FormatHelper.Qty(row.ClosingStock)} {p.UnitName}")"
+                                    data-spec="@p.Specification"
+                                    data-baohanh="@p.Warranty"
+                                    data-mota="@p.Description">
+                                <img src="@p.ImageUrl" alt="@p.ProductName" />
+                            </button>
+                        </td>
+                        <td class="code-mono">@p.ProductId</td>
+                        <td>
+                            <strong>@p.ProductName</strong>
+                            <div class="muted" style="font-size:0.75rem;">@p.CategoryName</div>
+                        </td>
+                        <td>@p.UnitName</td>
+                        <td class="text-right mono"><strong>@FormatHelper.Vnd(p.SalePrice)</strong></td>
+                        <td class="text-right mono">@FormatHelper.Qty(row.OpeningStock)</td>
+                        <td class="text-right mono" style="color:var(--emerald);">+@FormatHelper.Qty(row.PurchasedInMonth)</td>
+                        <td class="text-right mono" style="color:var(--ruby);">-@FormatHelper.Qty(row.SoldInMonth)</td>
+                        <td class="text-right"><span class="badge @badge">@FormatHelper.Qty(row.ClosingStock) @p.UnitName</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

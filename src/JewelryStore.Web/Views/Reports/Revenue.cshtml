@@ -1,0 +1,186 @@
+@model RevenueReportViewModel
+@{
+    ViewData["Title"] = "Báo cáo doanh thu";
+    var maxChartVal = Math.Max(1m, Model.SixMonthSeries.Any() ? Model.SixMonthSeries.Max(x => x.TotalRevenue) : 1m);
+}
+
+<div class="page-header no-print">
+    <div>
+        <h1>Báo cáo doanh thu theo trạng thái chứng từ</h1>
+        <p class="page-subtitle">Chỉ cộng chứng từ <strong>Đã duyệt</strong> vào doanh thu thực nhận; tách riêng bảng đối chiếu Chờ duyệt, Từ chối và Đã hủy.</p>
+    </div>
+    <div class="header-actions-group">
+        <button type="button" class="btn btn-dark" onclick="window.print()">In báo cáo A4</button>
+    </div>
+</div>
+
+<form method="get" class="filter-bar no-print">
+    <div class="form-group">
+        <label for="fromDate">Từ ngày</label>
+        <input id="fromDate" name="fromDate" type="date" value="@Model.FromDate" />
+    </div>
+    <div class="form-group">
+        <label for="toDate">Đến ngày</label>
+        <input id="toDate" name="toDate" type="date" value="@Model.ToDate" />
+    </div>
+    <button type="submit" class="btn btn-dark">Thống kê</button>
+    <a class="btn btn-outline" asp-action="Revenue">Tháng hiện tại</a>
+</form>
+
+<div class="ledger-strip">
+    <div class="ledger-metric">
+        <div class="kpi-label">Tổng doanh thu đã duyệt</div>
+        <div class="kpi-value accent-gold">@FormatHelper.Vnd(Model.ApprovedTotalRevenue)</div>
+        <div class="kpi-hint">Bán hàng + Dịch vụ (Đã duyệt)</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Doanh thu bán hàng</div>
+        <div class="kpi-value accent-emerald">@FormatHelper.Vnd(Model.ApprovedSaleRevenue)</div>
+        <div class="kpi-hint">Từ ngày @FormatHelper.DateVn(Model.FromDate) đến @FormatHelper.DateVn(Model.ToDate)</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Doanh thu dịch vụ</div>
+        <div class="kpi-value accent-sapphire">@FormatHelper.Vnd(Model.ApprovedServiceRevenue)</div>
+        <div class="kpi-hint">Phiếu dịch vụ đã phê duyệt</div>
+    </div>
+    <div class="ledger-metric">
+        <div class="kpi-label">Chờ duyệt / Không tính DT</div>
+        <div class="kpi-value accent-ruby">@FormatHelper.Vnd(Model.PendingRevenue)</div>
+        <div class="kpi-hint">Từ chối &amp; Đã hủy: @FormatHelper.Vnd(Model.RejectedOrCancelledRevenue)</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title"><span class="card-title-left">Phân tách chứng từ theo 4 trạng thái (Đã duyệt / Chờ duyệt / Từ chối / Đã hủy)</span></div>
+    <div class="table-wrap">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Trạng thái chứng từ</th>
+                    <th class="text-right">Số phiếu bán</th>
+                    <th class="text-right">Giá trị bán hàng</th>
+                    <th class="text-right">Số phiếu DV</th>
+                    <th class="text-right">Giá trị dịch vụ</th>
+                    <th class="text-right">Tổng giá trị</th>
+                    <th>Ghi nhận doanh thu?</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in Model.StatusBreakdown)
+                {
+                    var isCounted = row.Status == "Đã duyệt";
+                    <tr>
+                        <td><partial name="_StatusBadge" model="row.Status" /></td>
+                        <td class="text-right mono">@row.SaleCount</td>
+                        <td class="text-right mono">@FormatHelper.Vnd(row.SaleAmount)</td>
+                        <td class="text-right mono">@row.ServiceCount</td>
+                        <td class="text-right mono">@FormatHelper.Vnd(row.ServiceAmount)</td>
+                        <td class="text-right mono"><strong>@FormatHelper.Vnd(row.TotalAmount)</strong></td>
+                        <td>
+                            <span class="badge @(isCounted ? "badge-success" : "badge-muted")">
+                                @(isCounted ? "Tính vào doanh thu" : "Không cộng vào doanh thu")
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="split-grid">
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Top sản phẩm bán chạy (Đã duyệt)</span></div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã SP</th>
+                        <th>Sản phẩm</th>
+                        <th class="text-right">SL bán</th>
+                        <th class="text-right">Doanh thu</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.TopProducts.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-center muted">Chưa có sản phẩm bán ra trong giai đoạn này.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var p in Model.TopProducts)
+                        {
+                            <tr>
+                                <td class="code-mono">@p.ProductId</td>
+                                <td><strong>@p.ProductName</strong></td>
+                                <td class="text-right mono">@FormatHelper.Qty(p.QuantitySold) @p.UnitName</td>
+                                <td class="text-right mono"><strong>@FormatHelper.Vnd(p.Revenue)</strong></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-title"><span class="card-title-left">Top loại dịch vụ (Đã duyệt)</span></div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Mã DV</th>
+                        <th>Loại dịch vụ</th>
+                        <th class="text-right">Số lượt</th>
+                        <th class="text-right">Doanh thu</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.TopServices.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-center muted">Chưa có doanh thu dịch vụ trong giai đoạn này.</td></tr>
+                    }
+                    else
+                    {
+                        @foreach (var s in Model.TopServices)
+                        {
+                            <tr>
+                                <td class="code-mono">@s.ServiceTypeId</td>
+                                <td><strong>@s.ServiceTypeName</strong></td>
+                                <td class="text-right mono">@s.Quantity</td>
+                                <td class="text-right mono"><strong>@FormatHelper.Vnd(s.Revenue)</strong></td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-title"><span class="card-title-left">Xu hướng doanh thu 6 tháng gần nhất</span></div>
+    <svg class="atelier-chart-svg" viewBox="0 0 640 220" role="img" aria-label="Biểu đồ doanh thu 6 tháng">
+        <line x1="48" y1="25" x2="620" y2="25" class="chart-grid-line" />
+        <line x1="48" y1="80" x2="620" y2="80" class="chart-grid-line" />
+        <line x1="48" y1="135" x2="620" y2="135" class="chart-grid-line" />
+        <line x1="48" y1="186" x2="620" y2="186" class="chart-axis-line" />
+        @for (int i = 0; i < Model.SixMonthSeries.Count; i++)
+        {
+            var pt = Model.SixMonthSeries[i];
+            var barH = (int)Math.Round((double)(pt.TotalRevenue / maxChartVal) * 140.0);
+            if (pt.TotalRevenue > 0 && barH < 8) barH = 8;
+            var x = 72 + i * 92;
+            var y = 186 - barH;
+            var milText = pt.TotalRevenue >= 1_000_000m
+                ? $"{(pt.TotalRevenue / 1_000_000m):0.#}tr"
+                : (pt.TotalRevenue > 0 ? $"{(pt.TotalRevenue / 1_000m):0}k" : "0");
+            var curCls = pt.IsCurrent ? "is-current" : "";
+            <g>
+                <rect x="@x" y="@y" width="46" height="@barH" rx="6" class="chart-bar @curCls" />
+                <text x="@(x + 23)" y="@(y - 7)" text-anchor="middle" class="chart-bar-val @curCls">@milText</text>
+                <text x="@(x + 23)" y="206" text-anchor="middle" class="chart-axis-label">@pt.Label</text>
+            </g>
+        }
+    </svg>
+</div>
