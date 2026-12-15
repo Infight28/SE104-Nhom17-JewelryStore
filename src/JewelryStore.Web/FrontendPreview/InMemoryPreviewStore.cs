@@ -566,14 +566,8 @@ public sealed class InMemoryPreviewStore : IPreviewJewelryStore
                 stock -= l.Quantity;
         }
 
-        foreach (var kk in _stocktakes)
-        {
-            if (kk.Status != "Đã duyệt") continue;
-            if (upToIsoDate != null && string.CompareOrdinal(kk.StocktakeDate, upToIsoDate) > 0) continue;
-            foreach (var l in kk.Lines.Where(x => x.ProductId == productId))
-                stock += (l.ActualQuantity - l.SystemQuantity);
-        }
-
+        // Theo T07 (docs/team/TASKS.md): phiếu kiểm kê chỉ ghi nhận biên bản đối chiếu chênh lệch tại mốc ngày,
+        // không tự động cộng/trừ sửa tồn kho hệ thống.
         return Math.Round(stock, 3, MidpointRounding.AwayFromZero);
     }
 
@@ -1238,7 +1232,7 @@ public sealed class InMemoryPreviewStore : IPreviewJewelryStore
                     kk.Status = "Đã duyệt";
                     kk.ApproverId = actorEmployeeId;
                     kk.ApprovedAt = today;
-                    return OperationResult.Success($"Đã duyệt phiếu kiểm kê {kk.VoucherId} và điều chỉnh chênh lệch tồn kho.");
+                    return OperationResult.Success($"Đã duyệt biên bản kiểm kê {kk.VoucherId} (ghi nhận đối chiếu, không tự sửa tồn kho theo quy định T07).");
                 }
                 default:
                     return OperationResult.Fail("Loại chứng từ không hợp lệ.");
