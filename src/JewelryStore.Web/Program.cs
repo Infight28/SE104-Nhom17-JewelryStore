@@ -1,7 +1,10 @@
+using JewelryStore.Web.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // GIAI ĐOẠN 0: MVC shell. Đăng ký DbContext, Identity, Services sau khi ERD được duyệt.
 builder.Services.AddControllersWithViews();
+builder.Services.AddServiceModuleBackend(builder.Configuration);
 
 var app = builder.Build();
 
