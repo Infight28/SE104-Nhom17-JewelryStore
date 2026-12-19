@@ -31,8 +31,9 @@ public sealed class SqlServerFactAttribute : FactAttribute
 /// </summary>
 public sealed class SqlServerDatabaseFixture : IAsyncLifetime
 {
-    // Luôn ép tên database riêng để EnsureDeleted không bao giờ xóa nhầm DB dev/demo.
-    private const string TestDatabaseName = "JewelryStore_SE104_ServiceModuleTests";
+    // Luôn ép tên database riêng (không bao giờ xóa nhầm DB dev/demo), mỗi lần chạy một tên mới và xóa khi xong:
+    // file .mdf sót lại từ lần chạy trước (ví dụ LocalDB của tài khoản/tiến trình khác) không chặn được lần sau.
+    private static readonly string TestDatabaseName = $"JewelryStore_SE104_ServiceModuleTests_{Guid.NewGuid():N}";
 
     public static string? ServerConnection => Environment.GetEnvironmentVariable("TEST_SQLSERVER_CONNECTION");
 
@@ -65,6 +66,11 @@ public sealed class SqlServerDatabaseFixture : IAsyncLifetime
     {
         if (Services is not null)
         {
+            await using (var scope = Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<ServiceModuleDbContext>().Database.EnsureDeletedAsync();
+            }
+
             await Services.DisposeAsync();
         }
     }

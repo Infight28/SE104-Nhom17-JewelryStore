@@ -217,7 +217,7 @@ Hỗ trợ thu tiền nhiều đợt: **Trả trước** (lúc lập phiếu), *
 dotnet build .\src\JewelryStore.Web\JewelryStore.Web.csproj
 dotnet test .\tests\JewelryStore.Tests\JewelryStore.Tests.csproj
 ```
-Mặc định 5 test SQL Server được bỏ qua (Skipped). Chạy thẳng trên SQL Server (test tự tạo lại database riêng `JewelryStore_SE104_ServiceModuleTests`, không đụng DB dev):
+Mặc định 5 test SQL Server được bỏ qua (Skipped). Chạy thẳng trên SQL Server (mỗi lần chạy test tự tạo database tạm `JewelryStore_SE104_ServiceModuleTests_<mã>` rồi xóa khi xong, không đụng DB dev):
 ```powershell
 $env:TEST_SQLSERVER_CONNECTION = "Server=(localdb)\MSSQLLocalDB;Integrated Security=true;TrustServerCertificate=True"
 dotnet test .\tests\JewelryStore.Tests\JewelryStore.Tests.csproj
