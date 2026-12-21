@@ -215,9 +215,9 @@ Bộ kiểm thử SQL đầy đủ (184 trường hợp) được chạy trong S
 | EF migrations | `src/JewelryStore.Web/Data/Migrations/` |
 | Database contract | `docs/database/DB_CONTRACT.md` (tài liệu này) |
 | Script danh mục demo | `scripts/database/SeedDemoCatalog.sql` |
-| Script kiểm thử | `scripts/database/TestDatabaseConstraints.sql` (cần bảo đảm là bản đầy đủ 184 test đã chạy, không phải bản TC01–TC04 cũ) |
-| Bằng chứng kiểm thử | `docs/database-evidence/` (ba CSV tổng hợp, theo nhóm, chi tiết đã được người thực hiện lưu) |
-| Báo cáo test | `docs/DB_TEST_REPORT.md` (kiểm tra đã lưu và cập nhật đường dẫn trước khi bàn giao) |
+| Script kiểm thử | `scripts/database/TestDatabaseConstraints_Full184.sql` (cần bảo đảm là bản đầy đủ 184 test đã chạy, không phải bản TC01–TC04 cũ) |
+| Bằng chứng kiểm thử | `docs/database/database-evidence/` (ba CSV tổng hợp, theo nhóm, chi tiết đã được người thực hiện lưu) |
+| Báo cáo test | `docs/database/DB_TEST_REPORT.md` (kiểm tra đã lưu và cập nhật đường dẫn trước khi bàn giao) |
 | Hướng dẫn tạo Database | Cần hoàn thiện; sử dụng User Secrets/biến môi trường cho connection string riêng từng máy, migration là nguồn tạo schema |
 | ERD/DBML, Word, ROLE_MATRIX | Cần đồng bộ theo mục 8 |
 | Tài khoản và giao dịch demo | Cần phối hợp Backend; không lưu mật khẩu gốc hoặc cập nhật tồn trực tiếp |

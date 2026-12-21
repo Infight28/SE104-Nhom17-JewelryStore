@@ -150,7 +150,7 @@ Tài khoản mẫu ba vai trò và dữ liệu giao dịch mua/bán/dịch vụ 
 
 ## 8. Chạy bộ kiểm thử Database
 
-Mở `scripts/database/TestDatabaseConstraints.sql` bằng SSMS trong một cửa sổ query riêng, đúng server và database DEV. Đảm bảo đây là bản đầy đủ 184 test (không phải bản TC01–TC04 cũ). Không chạy trong transaction đang mở. Nhấn F5 để chạy toàn bộ file.
+Mở `scripts/database/TestDatabaseConstraints_Full184.sql` bằng SSMS trong một cửa sổ query riêng, đúng server và database DEV. Đảm bảo đây là bản đầy đủ 184 test (không phải bản TC01–TC04 cũ). Không chạy trong transaction đang mở. Nhấn F5 để chạy toàn bộ file.
 
 Kết quả đã ghi nhận trên máy người phụ trách ngày 21/12/2026:
 
@@ -162,7 +162,7 @@ Kết quả đã ghi nhận trên máy người phụ trách ngày 21/12/2026:
 
 Các thao tác kiểm thử dùng transaction và rollback; bộ đếm IDENTITY vẫn có thể tăng. Không chạy trên database thật. Kết quả không thay thế kiểm thử tích hợp Backend, phân quyền và giao dịch liên bảng.
 
-Bằng chứng và báo cáo đã chạy được lưu ở `docs/database-evidence/` và báo cáo `docs/DB_TEST_REPORT.md` (nếu đã được đưa vào repository).
+Bằng chứng và báo cáo đã chạy được lưu ở `docs/database/database-evidence/` và báo cáo `docs/database/DB_TEST_REPORT.md` (nếu đã được đưa vào repository).
 
 ## 9. Chạy ứng dụng để tích hợp Backend
 

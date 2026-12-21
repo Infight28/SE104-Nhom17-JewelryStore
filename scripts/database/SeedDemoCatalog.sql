@@ -1,11 +1,18 @@
 
 -- Du lieu mau danh cho moi truong Development
 
+IF @@TRANCOUNT <> 0
+BEGIN
+    RAISERROR(N'Hãy chạy script trong cửa sổ New Query riêng.', 16, 1);
+    RETURN;
+END;
+
 IF DB_NAME() <> N'JewelryStore_Dev'
 BEGIN
     THROW 50001, N'Chỉ được chạy trên JewelryStore_Dev.', 1;
 END;
 
+SET IMPLICIT_TRANSACTIONS OFF;
 SET XACT_ABORT ON;
 
 BEGIN TRY

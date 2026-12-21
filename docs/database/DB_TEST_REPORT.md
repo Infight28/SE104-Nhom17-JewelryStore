@@ -38,8 +38,8 @@ Sử dụng transaction và rollback để tránh lưu dữ liệu kiểm thử 
 
 ## 5. Minh chứng
 
-- Script kiểm thử: `scripts/database/TestDatabaseConstraints.sql`.
-- Kết quả thực tế: ba file CSV trong thư mục `docs/database-evidence`.
+- Script kiểm thử: `scripts/database/TestDatabaseConstraints_Full184.sql`.
+- Kết quả thực tế: ba file CSV trong thư mục `docs/database/database-evidence`.
 
 ## 6. Kết luận
 
