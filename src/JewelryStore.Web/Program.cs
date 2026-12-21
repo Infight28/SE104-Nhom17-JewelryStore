@@ -1,8 +1,18 @@
+using Microsoft.EntityFrameworkCore;
+using JewelryStore.Web.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 // GIAI ĐOẠN 0: MVC shell. Đăng ký DbContext, Identity, Services sau khi ERD được duyệt.
 builder.Services.AddControllersWithViews();
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+{
+    var connectionString = builder.Configuration
+        .GetConnectionString("DefaultConnection")
+        ?? throw new InvalidOperationException(
+            "DefaultConnection is not configured.");
 
+    options.UseSqlServer(connectionString);
+});
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
