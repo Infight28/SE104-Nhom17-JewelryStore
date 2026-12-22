@@ -3,7 +3,7 @@ using JewelryStore.Web.Data;
 using JewelryStore.Web.Services;
 var builder = WebApplication.CreateBuilder(args);
 
-// GIAI ĐOẠN 0: MVC shell. Đăng ký DbContext, Identity, Services sau khi ERD được duyệt.
+// Các module nghiệp vụ dùng chung ApplicationDbContext và migrations của nhóm.
 builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -15,6 +15,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString);
 });
 builder.Services.AddSalesInventoryBackend();
+builder.Services.AddServiceModuleBackend();
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())

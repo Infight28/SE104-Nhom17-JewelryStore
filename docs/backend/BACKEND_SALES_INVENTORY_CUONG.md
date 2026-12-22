@@ -13,7 +13,7 @@ Bản tích hợp dựa trên báo cáo V6 và [DB_CONTRACT](../database/DB_CONT
 - Mã phiếu lấy một lần khi mở biểu mẫu. Khi gửi lại request phải giữ nguyên mã; trùng mã trả HTTP 409, không ghi nhận lần hai.
 - Báo cáo nhập theo `NgayXuLy` của phiếu mua Đã duyệt; xuất/doanh thu bán theo `NgayLap`. Kỳ đã chốt đọc số liệu đã lưu, không tính lại từ giá hiện hành.
 
-**Điểm còn cần nhóm xác nhận:** bản sửa bám V6 hiện tại là duyệt phiếu mua. Nếu đổi thành chỉ duyệt mua số lượng lớn, nhóm cần chốt ngưỡng và cập nhật báo cáo/DB contract/Backend cùng nhau; chưa tự đặt ngưỡng.
+**Đã chốt:** mọi phiếu mua đều cần Quản lý duyệt hoặc từ chối theo V6; không áp dụng ngưỡng số lượng lớn.
 
 ## API và dữ liệu gửi lên
 

@@ -1,7 +1,9 @@
 # SE104 – Nhóm 17 | SevenTeen Jewellers
-**Đồ án Quản lý kinh doanh vàng bạc đá quý** · **ASP.NET Core MVC (.NET 10 LTS)** · **SQL Server (sẽ triển khai)**
+**Đồ án Quản lý kinh doanh vàng bạc đá quý** · **ASP.NET Core MVC (.NET 10 LTS)** · **SQL Server**
 
-> **Đọc đầu tiên — tình trạng thật:** Repository này là **bộ khung chung để nhóm bắt đầu làm việc**, được tạo từ file `SevenTeenJewellers_Nhom17 (1).html` mới nhất mà nhóm cung cấp (12/12/2026). **Đã chuyển khung MVC và tách tài nguyên Prototype**, nhưng **chưa có Backend nghiệp vụ C#, SQL Server, DbContext, xác thực thật hoặc Razor Views riêng theo module**. Giao diện hiện tại vẫn dùng `localStorage` và tài khoản demo trong JS. Không báo cáo đây là website hoàn chỉnh.
+> **Tình trạng tích hợp:** Đã có `ApplicationDbContext`, 21 bảng, migrations và Backend mua/bán/tồn kho. Bản tích hợp dịch vụ bổ sung phiếu dịch vụ, thu tiền, kiểm kê, chốt/khóa kỳ và doanh thu dịch vụ trên cùng Database. Giao diện Prototype vẫn dùng `localStorage`; đăng nhập thật và nối các màn hình với Backend là bước tiếp theo.
+
+**Hợp đồng nghiệp vụ:** [Database](docs/database/DB_CONTRACT.md) · [Mua/bán/tồn kho](docs/backend/BACKEND_SALES_INVENTORY_CUONG.md) · [Dịch vụ/kiểm kê/kỳ kế toán](docs/backend/BACKEND_SERVICES_DUCBAO.md).
 
 **Phân công người cụ thể và lịch test từ 12/12:** [`docs/team/PHAN_CONG_VA_TEST_2026-12-12.md`](docs/team/PHAN_CONG_VA_TEST_2026-12-12.md). Thành viên đọc file này sau khi đọc README.
 
@@ -19,7 +21,7 @@
 
 - Cài **Git**, **.NET SDK 10** (không chỉ .NET Runtime), Visual Studio 2026 hoặc VS Code + C# Dev Kit.
 - Cài **Python 3** và **Node.js** để chạy kiểm tra tài nguyên (không bắt buộc để chạy khung MVC).
-- Thành viên Database/Backend cài **SQL Server** và SSMS/Azure Data Studio hoặc công cụ SQL Server phù hợp **sau khi nhóm thống nhất cấu hình**.
+- Thành viên Database/Backend dùng **SQL Server 2022 Developer** làm môi trường chuẩn của nhóm, cùng SSMS hoặc công cụ SQL Server phù hợp.
 - **Không cần Python/Flask** để chạy phiên bản MVC này. Không cần Docker trong giai đoạn đầu.
 
 ### Chạy thử bộ khung MVC
@@ -64,11 +66,11 @@ Mở `http://localhost:5500/preview/index.html`. Đây chỉ là Prototype; test
 
 ### Test sau khi code xong
 
-Chạy `dotnet build`, `python .\scripts\check_static.py`, `node --check` như trên và kiểm thử thao tác trực tiếp trên trình duyệt. **Hiện repository chưa có project Unit/Integration Test .NET**; khi nhóm tạo `tests/JewelryStore.Tests/JewelryStore.Tests.csproj`, chạy `dotnet test .\tests\JewelryStore.Tests\JewelryStore.Tests.csproj` và thêm bước test vào CI. CI hiện chỉ xác nhận build, cú pháp và tài nguyên, không chứng minh các nghiệp vụ đã đúng.
+Chạy kiểm thử Backend theo [hướng dẫn dịch vụ](docs/backend/BACKEND_SERVICES_DUCBAO.md#kiem-thu). Project `tests/JewelryStore.Tests` kiểm tra cả mua/bán và dịch vụ trên SQL Server; mỗi test tạo Database riêng qua migrations rồi dọn đúng Database đó. Phải có `TEST_SQLSERVER_CONNECTION` trỏ tới `master` của SQL Server thử nghiệm; test SQL bị bỏ qua không được tính là đạt. Workflow `backend-tests.yml` chạy bộ này trên SQL Server 2022 khi mở PR hoặc push vào `develop`/`main`.
 
 **Hướng dẫn theo từng bước:** [`docs/testing/LOCAL_TESTING.md`](docs/testing/LOCAL_TESTING.md).
 
-Sau này Database/Backend phải bổ sung cách tạo DB, migration, seed demo và test vào README trước khi merge.
+Migrations và dữ liệu cấu hình theo [DB_CONTRACT](docs/database/DB_CONTRACT.md). Giữ connection string riêng máy trong User Secrets/biến môi trường; không tạo lại Database DEV để chạy bộ test.
 
 ## 3. Cấu trúc thư mục
 
