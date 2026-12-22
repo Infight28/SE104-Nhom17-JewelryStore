@@ -13,7 +13,7 @@ public sealed class SystemClock : IClock
     public DateTime UtcNow => DateTime.UtcNow;
 }
 
-public sealed class HttpContextCurrentUserAccessor(IHttpContextAccessor accessor, IHostEnvironment environment) : ICurrentUserAccessor
+public sealed class HttpContextCurrentUserAccessor(IHttpContextAccessor accessor) : ICurrentUserAccessor
 {
     public ActorContext GetCurrentUser()
     {
@@ -26,18 +26,6 @@ public sealed class HttpContextCurrentUserAccessor(IHttpContextAccessor accessor
             return ActorContext.ForRole(id, name, ParseRole(principal.FindFirstValue(ClaimTypes.Role)));
         }
 
-        // Chỉ thử API local trước khi ghép nhánh đăng nhập.
-        // Request vẫn đối chiếu mã, vai trò và tình trạng với NGUOIDUNG.
-        if (environment.IsDevelopment() && context is not null)
-        {
-            var id = context.Request.Headers["X-Dev-User-Id"].FirstOrDefault();
-            var role = context.Request.Headers["X-Dev-Role"].FirstOrDefault();
-            if (!string.IsNullOrWhiteSpace(id))
-            {
-                var name = context.Request.Headers["X-Dev-User-Name"].FirstOrDefault() ?? id;
-                return ActorContext.ForRole(id.Trim(), name.Trim(), ParseRole(role));
-            }
-        }
         return new ActorContext();
     }
 

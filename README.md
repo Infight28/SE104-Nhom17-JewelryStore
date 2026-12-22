@@ -1,7 +1,7 @@
 # SE104 – Nhóm 17 | SevenTeen Jewellers
 **Đồ án Quản lý kinh doanh vàng bạc đá quý** · **ASP.NET Core MVC (.NET 10 LTS)** · **SQL Server**
 
-> **Tình trạng tích hợp:** Đã có `ApplicationDbContext`, 21 bảng, migrations và Backend mua/bán/tồn kho. Bản tích hợp dịch vụ bổ sung phiếu dịch vụ, thu tiền, kiểm kê, chốt/khóa kỳ và doanh thu dịch vụ trên cùng Database. Giao diện Prototype vẫn dùng `localStorage`; đăng nhập thật và nối các màn hình với Backend là bước tiếp theo.
+> **Tình trạng tích hợp:** Đã có `ApplicationDbContext`, 21 bảng, migrations và Backend mua/bán/tồn kho, dịch vụ/thu tiền, kiểm kê, chốt/khóa kỳ và báo cáo. Đăng nhập, đăng xuất và đổi mật khẩu đã nối với `NGUOIDUNG`; giao diện Account dùng lại mẫu của Gia Bảo. Bước tiếp theo là nối từng màn hình nghiệp vụ với Backend. Xem [hướng dẫn Auth](docs/auth/AUTH_INTEGRATION.md) để tạo tài khoản thử và chạy.
 
 **Hợp đồng nghiệp vụ:** [Database](docs/database/DB_CONTRACT.md) · [Mua/bán/tồn kho](docs/backend/BACKEND_SALES_INVENTORY_CUONG.md) · [Dịch vụ/kiểm kê/kỳ kế toán](docs/backend/BACKEND_SERVICES_DUCBAO.md).
 
@@ -35,7 +35,7 @@ dotnet build .\src\JewelryStore.Web\JewelryStore.Web.csproj
 dotnet run --project .\src\JewelryStore.Web\JewelryStore.Web.csproj
 ```
 
-Mở **http://localhost:5037** (hoặc URL thực tế trong terminal). Mở **http://localhost:5037/Progress** để xem trạng thái, **http://localhost:5037/healthz** để kiểm tra server.
+Mở **http://localhost:5037** (hoặc URL thực tế trong terminal) để đăng nhập. Tạo tài khoản theo [hướng dẫn Auth](docs/auth/AUTH_INTEGRATION.md#cách-chạy-trên-windows). **http://localhost:5037/healthz** kiểm tra server; Prototype tham khảo ở **http://localhost:5037/Home/Prototype** trong Development.
 
 Chưa cài .NET? Mở `preview/index.html` bằng trình duyệt để xem Prototype dùng localStorage, **không** chứng minh MVC đã chạy.
 
@@ -80,8 +80,8 @@ SE104-Nhom17-JewelryStore/
 ├── CONTRIBUTING.md                   <-- QUY ƯỚC CODE & PR
 ├── .github/workflows/ci.yml          <-- CI build tự động khi push/PR
 ├── src/JewelryStore.Web/
-│   ├── Controllers/                  <-- Controller MVC (mới có Home, Progress)
-│   ├── Models/                       <-- Database/Backend sẽ tạo Models, ViewModels
+│   ├── Controllers/                  <-- MVC Account và API nghiệp vụ
+│   ├── Models/                       <-- Entities, DTOs và ViewModels
 │   ├── Services/                     <-- Backend xử lý nghiệp vụ
 │   ├── Data/                         <-- EF Core, DbContext, migrations
 │   ├── Views/
@@ -104,7 +104,7 @@ SE104-Nhom17-JewelryStore/
 │   ├── requirements/                  <-- Chức năng và tiêu chí nghiệm thu
 │   └── report/                        <-- Demo, ghi tiến độ thật
 ├── scripts/                           <-- Kiểm tra asset / JS
-└── tests/                             <-- Chưa có bài test .NET nghiệp vụ
+└── tests/                             <-- Kiểm thử nghiệp vụ, SQL Server và HTTP Auth
 ```
 
 ## 4. Quy định dùng GitHub — bắt buộc
@@ -129,18 +129,18 @@ Hướng dẫn đầy đủ: [`CONTRIBUTING.md`](CONTRIBUTING.md) và [`docs/tea
 
 ## 6. Tiến độ thực tế
 
-| Thành phần | Trạng thái lúc tạo repo |
+| Thành phần | Trạng thái tích hợp hiện tại |
 |---|---|
 | HTML gốc, CSS, JavaScript, 17 ảnh | ĐÃ CHUYỂN (cầu nối Prototype) |
-| Khung ASP.NET Core MVC, routes, docs | ĐÃ TẠO – CẦN CHẠY `dotnet build` |
-| Razor Views tách theo từng chức năng | CHƯA TRIỂN KHAI |
-| SQL Server, schema, EF Core migrations | CHƯA TRIỂN KHAI |
-| Auth / phân quyền server | CHƯA TRIỂN KHAI |
-| Controllers/Services nghiệp vụ C# | CHƯA TRIỂN KHAI |
-| Unit/Integration tests .NET | CHƯA TRIỂN KHAI |
+| Khung ASP.NET Core MVC, routes, docs | ĐÃ TÍCH HỢP |
+| Razor Views tách theo từng chức năng | ĐÃ NỐI ACCOUNT; MÀN HÌNH NGHIỆP VỤ CHỜ TÍCH HỢP |
+| SQL Server, schema, EF Core migrations | ĐÃ TÍCH HỢP 21 BẢNG |
+| Auth / phân quyền server | ĐÃ NỐI NGUOIDUNG, COOKIE VÀ 3 VAI TRÒ |
+| Controllers/Services nghiệp vụ C# | ĐÃ TÍCH HỢP MUA/BÁN, DỊCH VỤ, KIỂM KÊ VÀ KỲ KẾ TOÁN |
+| Unit/Integration tests .NET | ĐÃ CÓ TEST SQL SERVER VÀ HTTP AUTH |
 | Bản deploy sản xuất | CHƯA TRIỂN KHAI |
 
-**Bộ khung chưa được `dotnet build` trong môi trường tạo file vì thiếu .NET SDK.** CI và máy thành viên sẽ thực hiện bước xác nhận này. Xem `docs/report/DEMO_CHECKLIST.md` để chuẩn bị báo cáo cuối tháng 12/2026.
+Bản tích hợp cần build và chạy đủ bộ test trên CI/máy thành viên trước khi merge. Xem `docs/report/DEMO_CHECKLIST.md` để chuẩn bị báo cáo cuối tháng 12/2026.
 
 ## 7. Tài liệu gốc và bảo mật
 

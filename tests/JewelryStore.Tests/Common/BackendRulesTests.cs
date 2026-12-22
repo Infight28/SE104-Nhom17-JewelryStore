@@ -12,8 +12,6 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
 using Xunit;
 
 namespace JewelryStore.Tests.Common;
@@ -33,7 +31,7 @@ public class BackendRulesTests
             ], "test"))
         };
         var actor = new HttpContextCurrentUserAccessor(
-            new HttpContextAccessor { HttpContext = context }, new TestEnvironment("Production")).GetCurrentUser();
+            new HttpContextAccessor { HttpContext = context }).GetCurrentUser();
         Assert.Equal(role, actor.Role);
         Assert.Equal(purchase, actor.EffectiveCanCreatePurchase);
         Assert.Equal(sale, actor.EffectiveCanCreateSale);
@@ -53,20 +51,20 @@ public class BackendRulesTests
             ], "test"))
         };
         var actor = new HttpContextCurrentUserAccessor(
-            new HttpContextAccessor { HttpContext = context }, new TestEnvironment("Production")).GetCurrentUser();
+            new HttpContextAccessor { HttpContext = context }).GetCurrentUser();
         Assert.False(actor.IsAuthenticated);
         Assert.False(actor.EffectiveCanCreateSale);
         Assert.False(actor.EffectiveCanCreatePurchase);
     }
 
     [Fact]
-    public void Production_ignores_development_role_headers()
+    public void Accessor_ignores_development_role_headers()
     {
         var context = new DefaultHttpContext();
         context.Request.Headers["X-Dev-User-Id"] = "QL_TEST";
         context.Request.Headers["X-Dev-Role"] = "QuanLy";
         var actor = new HttpContextCurrentUserAccessor(
-            new HttpContextAccessor { HttpContext = context }, new TestEnvironment("Production")).GetCurrentUser();
+            new HttpContextAccessor { HttpContext = context }).GetCurrentUser();
         Assert.False(actor.IsAuthenticated);
     }
 
@@ -144,11 +142,4 @@ public class BackendRulesTests
         Assert.False(result.Succeeded);
     }
 
-    private sealed class TestEnvironment(string name) : IHostEnvironment
-    {
-        public string EnvironmentName { get; set; } = name;
-        public string ApplicationName { get; set; } = "Tests";
-        public string ContentRootPath { get; set; } = ".";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
 }

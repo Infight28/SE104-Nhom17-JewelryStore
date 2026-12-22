@@ -1,11 +1,18 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 
 namespace JewelryStore.Web.Controllers;
 
-public class HomeController : Controller
+public class HomeController(IHostEnvironment environment) : Controller
 {
-    // Prototype cũ được đưa vào Razor View làm cầu nối; chưa phải frontend MVC nhiều trang.
-    public IActionResult Index() => View("~/Views/Prototype/Index.cshtml");
+    [HttpGet]
+    public IActionResult Index() => RedirectToAction("Index", "Account");
 
+    [AllowAnonymous]
+    [HttpGet]
+    public IActionResult Prototype() => environment.IsDevelopment()
+        ? View("~/Views/Prototype/Index.cshtml") : NotFound();
+
+    [AllowAnonymous]
     public IActionResult Error() => View("~/Views/Shared/Error.cshtml");
 }

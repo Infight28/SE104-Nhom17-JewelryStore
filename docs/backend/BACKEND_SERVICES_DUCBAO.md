@@ -51,4 +51,4 @@ Chỉ dùng SQL Server thử nghiệm. Harness yêu cầu đầu vào `Database=
 
 ## Phần tiếp theo
 
-Nối Razor Views vào các Service/API này và tích hợp đăng nhập thật. Các `X-Dev-*` header chỉ phục vụ thử nghiệm Development; đăng nhập demo trong Prototype chưa phải phiên đăng nhập Backend. Không merge thẳng nhánh Đức Bảo cũ lên bản này vì nhánh đó còn DbContext/bộ bảng tạm và các thao tác duyệt phiếu dịch vụ.
+Nối Razor Views vào các Service/API này. Đăng nhập thật đã tích hợp theo [hướng dẫn Auth](../auth/AUTH_INTEGRATION.md); các `X-Dev-*` header đã được bỏ. Đăng nhập demo trong Prototype vẫn độc lập với phiên Backend. Không merge thẳng nhánh Đức Bảo cũ lên bản này vì nhánh đó còn DbContext/bộ bảng tạm và các thao tác duyệt phiếu dịch vụ.
