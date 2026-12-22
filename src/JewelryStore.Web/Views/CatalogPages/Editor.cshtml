@@ -1,0 +1,70 @@
+@model CatalogPageEditorViewModel
+@{
+    var action = Model.IsEdit ? "Edit" : "Create";
+    var title = (Model.IsEdit ? "Sửa " : "Thêm ") + Model.Title.ToLowerInvariant();
+    ViewData["Title"] = title;
+}
+<div class="page-header">
+    <div><h1>@title</h1><p class="page-subtitle">Các trường có dấu * là bắt buộc.</p></div>
+    <a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Quay lại danh sách</a>
+</div>
+<section class="card" style="max-width:850px;">
+    <h2 class="card-title">Thông tin @Model.Title.ToLowerInvariant()</h2>
+    <form method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        <div class="form-grid">
+            @if (Model.IsEdit)
+            {
+                <div class="form-group"><label>Mã</label><input value="@Model.Id" readonly aria-label="Mã không thể sửa" /></div>
+            }
+            else if (Model.Kind == "services")
+            {
+                <div class="form-group"><label asp-for="Input.Code">Mã dịch vụ <span class="req">*</span></label><input asp-for="Input.Code" required maxlength="20" pattern="[A-Za-z0-9_\-]+" /><span asp-validation-for="Input.Code" class="field-validation-error"></span></div>
+            }
+            else
+            {
+                <div class="form-group"><label>Mã</label><input value="Hệ thống tự tạo khi lưu" readonly aria-label="Mã tự tạo" /></div>
+            }
+            <div class="form-group"><label asp-for="Input.Name">Tên @Model.Title.ToLowerInvariant() <span class="req">*</span></label><input asp-for="Input.Name" required maxlength="@Model.NameLimit" /><span asp-validation-for="Input.Name" class="field-validation-error"></span></div>
+            @if (Model.Kind is "products" or "types")
+            {
+                <div class="form-group">
+                    <label asp-for="Input.ReferenceId">@(Model.Kind == "products" ? "Loại sản phẩm" : "Đơn vị tính") <span class="req">*</span></label>
+                    <select asp-for="Input.ReferenceId" asp-items="Model.References" required><option value="">-- Chọn --</option></select>
+                    <span asp-validation-for="Input.ReferenceId" class="field-validation-error"></span>
+                </div>
+            }
+            @if (Model.Kind is "products" or "types" or "services")
+            {
+                var amountLabel = Model.Kind switch { "products" => "Đơn giá mua hiện hành (đ)", "types" => "Tỷ lệ lợi nhuận (%)", _ => "Đơn giá cơ bản (đ)" };
+                <div class="form-group">
+                    <label asp-for="Input.Amount">@amountLabel <span class="req">*</span></label>
+                    <input asp-for="Input.Amount" type="text" inputmode="decimal" required maxlength="32" readonly="@Model.PriceLocked" autocomplete="off" />
+                    <span asp-validation-for="Input.Amount" class="field-validation-error"></span>
+                    @if (Model.PriceLocked) { <p class="muted">Giá mua sau giao dịch chỉ cập nhật qua phiếu mua hợp lệ.</p> }
+                    else if (Model.Kind == "types") { <p class="muted">Ví dụ: 10 là 10%. Tối đa 4 chữ số thập phân.</p> }
+                    else { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Không nhập dấu phân cách hàng nghìn.</p> }
+                </div>
+            }
+            @if (Model.Kind == "units")
+            {
+                <div class="form-group"><label asp-for="Input.AllowDecimal">Cho phép số lượng lẻ <span class="req">*</span></label><select asp-for="Input.AllowDecimal"><option value="false">Không (số nguyên)</option><option value="true">Có (tối đa 3 chữ số thập phân)</option></select></div>
+            }
+            @if (Model.Kind == "suppliers")
+            {
+                <div class="form-group"><label asp-for="Input.Address">Địa chỉ</label><input asp-for="Input.Address" maxlength="255" /><span asp-validation-for="Input.Address" class="field-validation-error"></span></div>
+                <div class="form-group"><label asp-for="Input.Phone">Số điện thoại</label><input asp-for="Input.Phone" type="tel" maxlength="20" placeholder="0901234567" /><span asp-validation-for="Input.Phone" class="field-validation-error"></span></div>
+            }
+            @if (Model.IsEdit && (Model.Kind is "products" or "suppliers" or "services"))
+            {
+                <div class="form-group">
+                    <label asp-for="Input.IsActive">Tình trạng <span class="req">*</span></label>
+                    <select asp-for="Input.IsActive"><option value="true">@(Model.Kind == "products" ? "Đang kinh doanh" : Model.Kind == "suppliers" ? "Đang hợp tác" : "Đang hoạt động")</option><option value="false">@(Model.Kind == "products" ? "Ngừng kinh doanh" : Model.Kind == "suppliers" ? "Ngừng hợp tác" : "Ngừng hoạt động")</option></select>
+                </div>
+            }
+        </div>
+        @if (!Model.IsEdit && Model.Kind == "products") { <p class="muted">Sản phẩm mới có tồn bằng 0. Nhập kho thông qua phiếu mua được duyệt.</p> }
+        <div class="form-actions"><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Đóng</a><button type="submit" class="btn btn-primary">Lưu</button></div>
+    </form>
+</section>

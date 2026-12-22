@@ -1,0 +1,82 @@
+@model CatalogPageViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var tabs = new[] { ("products", "Sản phẩm"), ("types", "Loại sản phẩm"), ("units", "Đơn vị tính"), ("suppliers", "Nhà cung cấp"), ("services", "Dịch vụ") };
+}
+<div class="page-header">
+    <div><h1>@Model.Title</h1><p class="page-subtitle">@(Model.CanManage ? "Quản lý danh mục lưu trong cơ sở dữ liệu." : "Tra cứu danh mục hiện hành. Chỉ quản lý được cập nhật.")</p></div>
+    @if (Model.CanManage)
+    {
+        <a class="btn btn-primary" asp-action="Create" asp-route-kind="@Model.Kind">+ Thêm mới</a>
+    }
+</div>
+<section class="card" aria-label="Danh mục">
+    <div class="header-actions-group" style="flex-wrap:wrap; margin-bottom:16px;">
+        @foreach (var tab in tabs)
+        {
+            <a class="btn @(tab.Item1 == Model.Kind ? "btn-primary" : "btn-outline")" asp-action="Index" asp-route-kind="@tab.Item1" aria-current="@(tab.Item1 == Model.Kind ? "page" : null)">@tab.Item2</a>
+        }
+    </div>
+    <form method="get" asp-action="Index" asp-route-kind="@Model.Kind" class="no-print">
+        <div class="form-grid">
+            <div class="form-group"><label for="q">Từ khóa (mã, tên)</label><input id="q" name="q" value="@Model.Query" maxlength="150" placeholder="Nhập mã hoặc tên" /></div>
+            @if (Model.HasStatus)
+            {
+                <div class="form-group">
+                    <label for="status">Tình trạng</label>
+                    <select name="status" id="status">
+                        <option value="all" selected="@(Model.Status == "all")">Tất cả</option>
+                        <option value="active" selected="@(Model.Status == "active")">Đang sử dụng</option>
+                        <option value="inactive" selected="@(Model.Status == "inactive")">Ngừng sử dụng</option>
+                    </select>
+                </div>
+            }
+        </div>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Tra cứu</button><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Xóa bộ lọc</a></div>
+    </form>
+</section>
+<section class="card" aria-labelledby="catalog-list-title">
+    <h2 class="card-title" id="catalog-list-title"><span>Danh sách @Model.Title.ToLowerInvariant()</span><span class="badge badge-gold">@Model.Rows.Count kết quả</span></h2>
+    @if (Model.Rows.Count == 0)
+    {
+        <p class="muted">Không có dữ liệu phù hợp.</p>
+    }
+    else
+    {
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th scope="col">STT</th>
+                @foreach (var header in Model.Headers) { <th scope="col">@header</th> }
+                @if (Model.CanManage) { <th scope="col">Thao tác</th> }
+            </tr></thead>
+            <tbody>
+                @for (var i = 0; i < Model.Rows.Count; i++)
+                {
+                    var row = Model.Rows[i];
+                    <tr><td>@(i + 1)</td>
+                        @foreach (var cell in row.Cells) { <td>@cell</td> }
+                        @if (Model.CanManage)
+                        {
+                            <td><div class="header-actions-group" style="flex-wrap:wrap;">
+                                <a class="btn btn-outline btn-sm" asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-id="@row.Id">Sửa</a>
+                                @if (row.CanDelete)
+                                {
+                                    <form asp-action="Delete" asp-route-kind="@Model.Kind" asp-route-id="@row.Id" method="post" onsubmit="return confirm('Xóa danh mục này? Thao tác chỉ thành công nếu dữ liệu chưa được sử dụng.');" style="margin:0;">
+                                        @Html.AntiForgeryToken()<button type="submit" class="btn btn-danger btn-sm">Xóa</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-outline btn-sm" disabled title="Đang được sử dụng hoặc còn tồn kho">Xóa</button>
+                                }
+                            </div></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+    }
+    @if (Model.CanManage && Model.HasStatus)
+    {
+        <p class="muted">Nếu đã phát sinh giao dịch hoặc còn tồn kho, hãy sửa tình trạng sang ngừng sử dụng thay vì xóa. Dữ liệu lịch sử vẫn được giữ nguyên.</p>
+    }
+</section>
