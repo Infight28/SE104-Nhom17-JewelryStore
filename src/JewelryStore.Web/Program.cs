@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using JewelryStore.Web.Data;
+using JewelryStore.Web.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // GIAI ĐOẠN 0: MVC shell. Đăng ký DbContext, Identity, Services sau khi ERD được duyệt.
@@ -13,6 +14,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
     options.UseSqlServer(connectionString);
 });
+builder.Services.AddSalesInventoryBackend();
 var app = builder.Build();
 
 if (!app.Environment.IsDevelopment())
@@ -31,8 +33,8 @@ app.UseRouting();
 app.MapGet("/healthz", () => Results.Ok(new
 {
     status = "ok",
-    stage = "mvc-starter",
-    warning = "No database or server-side authentication"
+    stage = "backend-integration",
+    warning = "Authentication and frontend integration pending"
 }));
 
 app.MapControllerRoute(
