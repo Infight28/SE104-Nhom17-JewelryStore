@@ -85,7 +85,7 @@ Harness chỉ nhận đầu vào `Database=master`, tự tạo database `Jewelry
 
 ## Phần chờ tích hợp
 
-- Nhánh đăng nhập tạo tài khoản/claims thật. Để thử API local trước đó, Development nhận `X-Dev-User-Id` và `X-Dev-Role` với đúng mã/ba vai trò chuẩn; tài khoản vẫn phải tồn tại, đang làm việc và có vai trò khớp trong `NGUOIDUNG`. Header không được dùng trong Production.
+- Đăng nhập dùng tài khoản/claims thật từ `NGUOIDUNG`. Các `X-Dev-*` header đã được bỏ; thử API bằng cookie và antiforgery token theo [hướng dẫn Auth](../auth/AUTH_INTEGRATION.md#kết-nối-giao-diện-với-api).
 - Giao diện hiện tại chưa tự chuyển từ dữ liệu Prototype sang API. Khi ghép Razor, giữ mã phiếu khi người dùng gửi lại và dùng DTO mới.
 - Dịch vụ, kiểm kê, chốt/khóa kỳ và tổng doanh thu bán + dịch vụ thuộc phần tích hợp tiếp theo.
 - Schema hiện tại không có bảng khách hàng/sổ kho riêng: không tạo API CRUD khách hàng hoặc thêm bảng để giữ mô hình cũ. Tra cứu bán hàng dùng mã phiếu/tên khách; mua hàng có thông tin nhà cung cấp.
