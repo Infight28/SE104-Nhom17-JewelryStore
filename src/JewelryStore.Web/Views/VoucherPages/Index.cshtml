@@ -1,0 +1,55 @@
+@model VoucherIndexPage
+@using System.Globalization
+@using JewelryStore.Web.Models.Enums
+@{
+    var title = Model.IsPurchase ? "Danh sách phiếu mua hàng" : "Danh sách phiếu bán hàng";
+    ViewData["Title"] = title;
+    var vn = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal v) => v.ToString("N2", vn);
+}
+<div class="page-header">
+    <div><h1>@title</h1><p class="page-subtitle">@(Model.IsPurchase ? "Tra cứu phiếu mua và trạng thái xử lý. Chỉ phiếu đã duyệt mới tăng tồn kho." : "Tra cứu phiếu bán đã ghi nhận, theo mã phiếu hoặc tên khách hàng.")</p></div>
+    @if (Model.CanCreate)
+    {
+        <a class="btn btn-primary" asp-action="Create" asp-route-kind="@Model.Kind">@(Model.IsPurchase ? "+ Lập phiếu mua" : "+ Lập phiếu bán")</a>
+    }
+</div>
+<section class="card">
+    <form method="get" asp-action="Index" asp-route-kind="@Model.Kind">
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        <div class="form-grid">
+            <div class="form-group"><label for="q">Từ khóa</label><input id="q" name="q" value="@Model.Query" placeholder="@(Model.IsPurchase ? "Mã phiếu, nhà cung cấp, SĐT, người lập" : "Mã phiếu, tên khách hàng")" /></div>
+            <div class="form-group"><label for="from">Từ ngày</label><input id="from" name="from" type="date" min="2000-01-01" max="2100-12-31" value="@Model.FromDate" /></div>
+            <div class="form-group"><label for="to">Đến ngày</label><input id="to" name="to" type="date" min="2000-01-01" max="2100-12-31" value="@Model.ToDate" /></div>
+            <div class="form-group"><label for="minimumTotal">Tổng tiền tối thiểu (đ)</label><input id="minimumTotal" name="minimumTotal" type="text" inputmode="decimal" value="@Model.MinimumTotal" /></div>
+            @if (Model.IsPurchase)
+            {
+                <div class="form-group"><label for="status">Trạng thái</label><select id="status" name="status"><option value="" selected="@(Model.Status == "")">Tất cả</option>@foreach (var state in new[] { "Chờ duyệt", "Đã duyệt", "Từ chối" }) { <option value="@state" selected="@(Model.Status == state)">@state</option> }</select></div>
+            }
+        </div>
+        <div class="form-actions"><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind" asp-route-status="">Xóa bộ lọc</a><button class="btn btn-primary" type="submit">Tra cứu</button></div>
+    </form>
+</section>
+<section class="card">
+    <h2 class="card-title">Kết quả tra cứu (@(Model.IsPurchase ? Model.Purchases.Count : Model.Sales.Count) phiếu)</h2>
+    <div class="table-wrap"><table class="table">
+        <thead><tr><th>Số phiếu</th><th>Ngày lập</th>@if (Model.IsPurchase) { <th>Mã NCC</th><th>Nhà cung cấp</th> } else { <th>Khách hàng</th> }<th class="text-right">Tổng tiền (đ)</th><th>@(Model.IsPurchase ? "Trạng thái" : "Thanh toán")</th><th>Chi tiết</th></tr></thead>
+        <tbody>
+        @if (Model.IsPurchase)
+        {
+            foreach (var v in Model.Purchases)
+            {
+                <tr><td class="code-mono">@v.VoucherCode</td><td>@v.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</td><td>@v.SupplierId</td><td>@v.SupplierName</td><td class="text-right">@Money(v.TotalAmount)</td><td>@v.Status</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-kind="@Model.Kind" asp-route-code="@v.VoucherCode">Xem phiếu</a></td></tr>
+            }
+        }
+        else
+        {
+            foreach (var v in Model.Sales)
+            {
+                <tr><td class="code-mono">@v.VoucherCode</td><td>@v.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td><td>@(v.CustomerName ?? "Khách lẻ")</td><td class="text-right">@Money(v.TotalAmount)</td><td>@(v.PaymentMethod == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản")</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-kind="@Model.Kind" asp-route-code="@v.VoucherCode">Xem phiếu</a></td></tr>
+            }
+        }
+        </tbody>
+    </table></div>
+    @if ((Model.IsPurchase ? Model.Purchases.Count : Model.Sales.Count) == 0) { <p class="muted">Không có phiếu phù hợp.</p> }
+</section>

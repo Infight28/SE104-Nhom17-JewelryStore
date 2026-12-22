@@ -1,0 +1,62 @@
+@model VoucherDetailPage
+@using System.Globalization
+@using JewelryStore.Web.Models.Enums
+@{
+    ViewData["Title"] = (Model.IsPurchase ? "Phiếu mua " : "Phiếu bán ") + Model.Code;
+    var vn = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal v) => v.ToString("N2", vn);
+    string Qty(decimal v) => v.ToString("#,0.###", vn);
+}
+<div class="page-header no-print">
+    <div><h1>@ViewData["Title"]</h1><p class="page-subtitle">Chi tiết chứng từ đã lưu trong cơ sở dữ liệu.</p></div>
+    <div class="header-actions-group">
+        @if (Model.CanEdit) { <a class="btn btn-primary" asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-code="@Model.Code">Sửa phiếu mua</a> }
+        <button class="btn btn-outline" type="button" onclick="window.print()">In phiếu</button>
+        <a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Quay lại danh sách</a>
+    </div>
+</div>
+@if (Model.Purchase is { } p)
+{
+    <section class="card">
+        <h2 class="card-title">PHIẾU MUA HÀNG</h2>
+        <div class="form-grid">
+            <div><strong>Số phiếu:</strong> @p.VoucherCode</div><div><strong>Ngày lập:</strong> @p.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</div>
+            <div><strong>Nhà cung cấp:</strong> @p.SupplierName (@p.SupplierId)</div><div><strong>SĐT:</strong> @(p.SupplierPhone ?? "—")</div>
+            <div><strong>Địa chỉ hiện tại:</strong> @(Model.Supplier?.Address ?? "—")</div><div><strong>Người lập:</strong> @p.CreatedByName (@p.CreatedBy)</div>
+            <div><strong>Trạng thái:</strong> @p.Status</div>
+            @if (p.ProcessedAt.HasValue) { <div><strong>Người xử lý:</strong> @p.ProcessedBy</div><div><strong>Ngày xử lý:</strong> @p.ProcessedAt.Value.ToString("dd/MM/yyyy HH:mm")</div> }
+            @if (!string.IsNullOrWhiteSpace(p.RejectReason)) { <div><strong>Lý do từ chối:</strong> @p.RejectReason</div> }
+        </div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại SP hiện tại</th><th>ĐVT</th><th>SL</th><th>Đơn giá mua (đ)</th><th>Thành tiền (đ)</th></tr></thead><tbody>
+        @foreach (var l in p.Lines)
+        {
+            var item = Model.Products.GetValueOrDefault(l.ProductId);
+            <tr><td>@l.LineNumber</td><td>@l.ProductId — @l.ProductName</td><td>@(item?.ProductTypeName ?? "—")</td><td>@l.UnitName</td><td>@Qty(l.Quantity)</td><td>@Money(l.UnitPrice)</td><td>@Money(l.LineTotal)</td></tr>
+        }
+        </tbody><tfoot><tr><th colspan="6">Tổng tiền (đ)</th><th>@Money(p.TotalAmount)</th></tr></tfoot></table></div>
+    </section>
+    @if (Model.CanApprove)
+    {
+        <section class="card no-print">
+            <h2 class="card-title">Xử lý phiếu mua</h2><p class="muted">Duyệt sẽ tăng tồn kho và cập nhật giá mua. Từ chối không làm thay đổi tồn kho. Phiếu đã xử lý không được sửa lại.</p>
+            <form method="post" asp-action="Approve" asp-route-kind="@Model.Kind" asp-route-code="@Model.Code" onsubmit="return confirm('Xác nhận duyệt phiếu mua và nhập kho?');">@Html.AntiForgeryToken()<button class="btn btn-primary" type="submit">Duyệt phiếu mua</button></form>
+            <form method="post" asp-action="Reject" asp-route-kind="@Model.Kind" asp-route-code="@Model.Code"><div class="form-group"><label for="reject-reason">Lý do từ chối <span class="req">*</span></label><textarea id="reject-reason" name="reason" maxlength="255" required rows="2"></textarea></div>@Html.AntiForgeryToken()<button class="btn btn-outline" type="submit">Từ chối phiếu mua</button></form>
+        </section>
+    }
+}
+else if (Model.Sale is { } s)
+{
+    <section class="card">
+        <h2 class="card-title">PHIẾU BÁN HÀNG</h2>
+        <div class="form-grid"><div><strong>Số phiếu:</strong> @s.VoucherCode</div><div><strong>Ngày lập:</strong> @s.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div><div><strong>Khách hàng:</strong> @(s.CustomerName ?? "Khách lẻ")</div><div><strong>Người lập:</strong> @s.CreatedBy</div><div><strong>Phương thức:</strong> @(s.PaymentMethod == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản")</div><div><strong>Trạng thái:</strong> Đã ghi nhận</div></div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại SP hiện tại</th><th>ĐVT hiện tại</th><th>SL</th><th>Đơn giá bán (đ)</th><th>Thành tiền (đ)</th></tr></thead><tbody>
+        @foreach (var l in s.Lines)
+        {
+            var item = Model.Products.GetValueOrDefault(l.ProductCode);
+            <tr><td>@l.LineNumber</td><td>@l.ProductCode — @l.ProductName</td><td>@(item?.ProductTypeName ?? "—")</td><td>@(item?.UnitName ?? "—")</td><td>@Qty(l.Quantity)</td><td>@Money(l.UnitPrice)</td><td>@Money(l.LineTotal)</td></tr>
+        }
+        </tbody><tfoot><tr><th colspan="6">Tổng tiền (đ)</th><th>@Money(s.TotalAmount)</th></tr></tfoot></table></div>
+        <div class="form-grid"><div><strong>Số tiền nhận:</strong> @Money(s.ReceivedAmount) đ</div><div><strong>Tiền thừa:</strong> @Money(s.ChangeAmount) đ</div></div>
+        <p class="muted">Phiếu bán đã ghi nhận không có thao tác duyệt, sửa hoặc hủy trong phạm vi hiện tại.</p>
+    </section>
+}
