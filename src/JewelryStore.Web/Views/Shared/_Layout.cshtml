@@ -19,6 +19,8 @@
         : nameParts.Length == 1 ? nameParts[0][..Math.Min(2, nameParts[0].Length)].ToUpperInvariant() : "NV";
     var isAccountHome = currentController == "Account" && currentAction == "Index";
     var isUserList = currentController == "Account" && currentAction == "Users";
+    var isCatalog = currentController == "CatalogPages" && currentAction != "StockLookup";
+    var isStockLookup = currentController == "CatalogPages" && currentAction == "StockLookup";
     var isInventoryReport = currentController == "InventoryReports" && currentAction == "Index";
 }
 <!DOCTYPE html>
@@ -72,6 +74,8 @@ else
                     {
                         <a class="studio-navlink @(isUserList ? "is-active" : "")" asp-controller="Account" asp-action="Users" aria-current="@(isUserList ? "page" : null)">Danh sách nhân viên</a>
                     }
+                    <a class="studio-navlink @(isCatalog ? "is-active" : "")" asp-controller="CatalogPages" asp-action="Index" asp-route-kind="products" aria-current="@(isCatalog ? "page" : null)">@(User.IsInRole("QuanLy") ? "Danh mục" : "Xem danh mục")</a>
+                    <a class="studio-navlink @(isStockLookup ? "is-active" : "")" asp-controller="CatalogPages" asp-action="StockLookup" aria-current="@(isStockLookup ? "page" : null)">Tra cứu tồn kho</a>
                     @if (User.IsInRole("QuanLy") || User.IsInRole("NhanVienKho"))
                     {
                         <a class="studio-navlink @(isInventoryReport ? "is-active" : "")" asp-controller="InventoryReports" asp-action="Index" aria-current="@(isInventoryReport ? "page" : null)">Báo cáo tồn kho</a>

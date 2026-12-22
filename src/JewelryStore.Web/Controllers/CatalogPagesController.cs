@@ -1,0 +1,284 @@
+using System.Globalization;
+using JewelryStore.Web.Models.DTOs.Catalog;
+using JewelryStore.Web.Models.DTOs.Common;
+using JewelryStore.Web.Models.DTOs.Inventory;
+using JewelryStore.Web.Models.DTOs.Services;
+using JewelryStore.Web.Models.ViewModels;
+using JewelryStore.Web.Services.Auth;
+using JewelryStore.Web.Services.Catalog;
+using JewelryStore.Web.Services.Common;
+using JewelryStore.Web.Services.Contracts;
+using JewelryStore.Web.Services.Inventory;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace JewelryStore.Web.Controllers;
+
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+[Route("catalog")]
+public sealed class CatalogPagesController(IUnitService units, IProductTypeService types,
+    IProductService products, ISupplierService suppliers, IServiceCatalogService services,
+    IInventoryService inventory) : Controller
+{
+    private static readonly CultureInfo Vn = CultureInfo.GetCultureInfo("vi-VN");
+    private const decimal MaxMoney = 99999999999999999.99m;
+    private const decimal MaxProfitPercent = 99999.9999m;
+
+    private static string? Label(string kind) => kind switch
+    {
+        "products" => "Sản phẩm", "types" => "Loại sản phẩm", "units" => "Đơn vị tính",
+        "suppliers" => "Nhà cung cấp", "services" => "Dịch vụ", _ => null
+    };
+    private static bool HasStatus(string kind) => kind is "products" or "suppliers" or "services";
+    private static int NameLimit(string kind) => kind switch { "units" => 50, "types" => 100, _ => 150 };
+    private static string Money(decimal value) => value.ToString("N2", Vn);
+    private static string Qty(decimal value) => value.ToString("#,0.###", Vn);
+    private static string Percent(decimal value) => (value * 100m).ToString("0.####", Vn) + "%";
+    private static string Number(decimal value) => value.ToString("0.######", CultureInfo.InvariantCulture);
+    private static bool Matches(string id, string name, string query) => id.Contains(query, StringComparison.OrdinalIgnoreCase)
+        || name.Contains(query, StringComparison.OrdinalIgnoreCase);
+    private static CatalogPageRow Row(string id, bool canDelete, params string[] cells) => new(id, cells, canDelete);
+
+    [HttpGet("{kind?}")]
+    public async Task<IActionResult> Index([FromRoute] string kind = "products", [FromQuery] string? q = null,
+        [FromQuery] string? status = null, CancellationToken ct = default)
+    {
+        var label = Label(kind);
+        if (label is null) return NotFound();
+        var query = (q ?? "").Trim();
+        var state = status is "active" or "inactive" ? status : "all";
+        bool? active = state == "active" ? true : state == "inactive" ? false : null;
+        IReadOnlyList<CatalogPageRow> rows;
+        string[] headers;
+        switch (kind)
+        {
+            case "products":
+                headers = ["Mã SP", "Tên sản phẩm", "Loại sản phẩm", "ĐVT", "Giá mua (đ)", "Lợi nhuận", "Giá bán (đ)", "Tồn hiện tại", "Tình trạng"];
+                rows = (await products.SearchAsync(new ProductFilterRequest { Keyword = query, IsActive = active }, ct))
+                    .Select(p => Row(p.Id, !p.HasTransactions && p.CurrentStock == 0m, p.Code, p.Name,
+                        p.ProductTypeName, p.UnitName, Money(p.PurchasePrice), Percent(p.ProfitRate), Money(p.SellingPrice),
+                        Qty(p.CurrentStock), p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")).ToArray();
+                break;
+            case "types":
+                headers = ["Mã loại", "Tên loại sản phẩm", "Đơn vị tính", "Tỷ lệ lợi nhuận", "Đang được sử dụng"];
+                rows = (await types.GetAllAsync(ct)).Where(p => Matches(p.Id, p.Name, query))
+                    .Select(p => Row(p.Id, !p.IsInUse, p.Code, p.Name, p.UnitName, Percent(p.ProfitRate), p.IsInUse ? "Có" : "Không")).ToArray();
+                break;
+            case "units":
+                headers = ["Mã ĐVT", "Tên đơn vị tính", "Cho phép số lượng lẻ", "Đang được sử dụng"];
+                rows = (await units.GetAllAsync(ct)).Where(p => Matches(p.Id, p.Name, query))
+                    .Select(p => Row(p.Id, !p.IsInUse, p.Code, p.Name, p.AllowDecimal ? "Có" : "Không", p.IsInUse ? "Có" : "Không")).ToArray();
+                break;
+            case "suppliers":
+                headers = ["Mã NCC", "Tên nhà cung cấp", "Địa chỉ", "Số điện thoại", "Tình trạng"];
+                rows = (await suppliers.SearchAsync(new SupplierFilterRequest { Keyword = query, IsActive = active }, ct))
+                    .Select(p => Row(p.Id, !p.HasTransactions, p.Code, p.Name, p.Address ?? "—", p.Phone ?? "—",
+                        p.IsActive ? "Đang hợp tác" : "Ngừng hợp tác")).ToArray();
+                break;
+            default:
+                headers = ["Mã DV", "Tên dịch vụ", "Đơn giá cơ bản (đ)", "Tình trạng"];
+                var result = await services.SearchAsync(new ServiceTypeFilterRequest { Keyword = query, IsActive = active }, ct);
+                if (!result.Succeeded) return ReadFailure(result);
+                rows = result.Data!.Select(p => Row(p.Id, !p.IsInUse, p.Id, p.Name, Money(p.BasicPrice),
+                    p.IsActive ? "Đang hoạt động" : "Ngừng hoạt động")).ToArray();
+                break;
+        }
+        return View(new CatalogPageViewModel(kind, label, query, state, HasStatus(kind),
+            User.IsInRole(AuthConstants.Manager), headers, rows));
+    }
+
+    [HttpGet("/stock-lookup")]
+    public async Task<IActionResult> StockLookup([FromQuery] string? q = null, [FromQuery] string? productTypeId = null,
+        [FromQuery] string? stockLevel = null, CancellationToken ct = default)
+    {
+        var query = (q ?? "").Trim();
+        var level = stockLevel is "avail" or "zero" ? stockLevel : "all";
+        var productTypes = await types.GetAllAsync(ct);
+        var rows = await inventory.SearchStockAsync(new StockFilterRequest
+        {
+            Keyword = query, ProductTypeId = productTypeId, StockLevel = level == "all" ? null : level
+        }, ct);
+        return View(new StockLookupPageViewModel(query, productTypeId, level, productTypes, rows));
+    }
+
+    [Authorize(Roles = AuthConstants.Manager)]
+    [HttpGet("{kind}/create")]
+    public async Task<IActionResult> Create([FromRoute] string kind, CancellationToken ct)
+    {
+        if (Label(kind) is null) return NotFound();
+        return await EditorAsync(kind, null, new CatalogPageInput { Amount = "0" }, false, ct);
+    }
+
+    [Authorize(Roles = AuthConstants.Manager)]
+    [HttpPost("{kind}/create")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Create([FromRoute] string kind, [Bind(Prefix = "Input")] CatalogPageInput input, CancellationToken ct)
+    {
+        if (Label(kind) is null) return NotFound();
+        var amount = ValidateInput(kind, input, false);
+        if (!ModelState.IsValid) return await EditorAsync(kind, null, input, false, ct);
+        ServiceResult result;
+        try
+        {
+            result = kind switch
+            {
+                "units" => await units.CreateAsync(new CreateUnitRequest { Name = input.Name!, AllowDecimal = input.AllowDecimal }, ct),
+                "types" => await types.CreateAsync(new CreateProductTypeRequest { Name = input.Name!, UnitId = input.ReferenceId!, ProfitRate = amount / 100m }, ct),
+                "products" => await products.CreateAsync(new CreateProductRequest { Name = input.Name!, ProductTypeId = input.ReferenceId!, PurchasePrice = amount, IsActive = true }, ct),
+                "suppliers" => await suppliers.CreateAsync(new CreateSupplierRequest { Name = input.Name!, Address = input.Address, Phone = input.Phone, IsActive = true }, ct),
+                _ => await services.CreateAsync(new CreateServiceTypeRequest { Code = input.Code!, Name = input.Name!, BasicPrice = amount }, ct)
+            };
+        }
+        catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex)) { result = WriteConflict(); }
+        if (result.Succeeded) return Saved(kind, result);
+        if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+        AddErrors(result);
+        return await EditorAsync(kind, null, input, false, ct);
+    }
+
+    [Authorize(Roles = AuthConstants.Manager)]
+    [HttpGet("{kind}/{id}/edit")]
+    public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string id, CancellationToken ct)
+    {
+        if (Label(kind) is null || !ValidId(id)) return NotFound();
+        var loaded = await LoadAsync(kind, id, ct);
+        if (!loaded.Succeeded) return ReadFailure(loaded);
+        return await EditorAsync(kind, id, loaded.Data!.Input, loaded.Data.PriceLocked, ct);
+    }
+
+    [Authorize(Roles = AuthConstants.Manager)]
+    [HttpPost("{kind}/{id}/edit")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string id,
+        [Bind(Prefix = "Input")] CatalogPageInput input, CancellationToken ct)
+    {
+        if (Label(kind) is null || !ValidId(id)) return NotFound();
+        var loaded = await LoadAsync(kind, id, ct);
+        if (!loaded.Succeeded) return ReadFailure(loaded);
+        var current = loaded.Data!;
+        var amount = ValidateInput(kind, input, true);
+        if (current.PriceLocked && ModelState.IsValid && amount != decimal.Parse(current.Input.Amount!, CultureInfo.InvariantCulture))
+            ModelState.AddModelError("Input.Amount", "Giá mua hiện hành đã được chốt qua giao dịch. Tải lại trang và cập nhật giá qua phiếu mua hợp lệ.");
+        if (!ModelState.IsValid) return await EditorAsync(kind, id, input, current.PriceLocked, ct);
+        ServiceResult result;
+        try
+        {
+            result = kind switch
+            {
+                "units" => await units.UpdateAsync(id, new UpdateUnitRequest { Name = input.Name!, AllowDecimal = input.AllowDecimal }, ct),
+                "types" => await types.UpdateAsync(id, new UpdateProductTypeRequest { Name = input.Name!, UnitId = input.ReferenceId!, ProfitRate = amount / 100m }, ct),
+                "products" => await products.UpdateAsync(id, new UpdateProductRequest { Name = input.Name!, ProductTypeId = input.ReferenceId!, PurchasePrice = amount, IsActive = input.IsActive }, ct),
+                "suppliers" => await suppliers.UpdateAsync(id, new UpdateSupplierRequest { Name = input.Name!, Address = input.Address, Phone = input.Phone, IsActive = input.IsActive }, ct),
+                _ => await services.UpdateAsync(id, new UpdateServiceTypeRequest { Name = input.Name!, BasicPrice = amount, IsActive = input.IsActive }, ct)
+            };
+        }
+        catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex)) { result = WriteConflict(); }
+        if (result.Succeeded) return Saved(kind, result);
+        if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+        if (result.ErrorCode == ServiceErrorCode.NotFound) return NotFound();
+        AddErrors(result);
+        return await EditorAsync(kind, id, input, current.PriceLocked, ct);
+    }
+
+    [Authorize(Roles = AuthConstants.Manager)]
+    [HttpPost("{kind}/{id}/delete")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete([FromRoute] string kind, [FromRoute] string id, CancellationToken ct)
+    {
+        if (Label(kind) is null || !ValidId(id)) return NotFound();
+        // Backend rechecks current references and stock; a forged POST must not bypass those rules.
+        ServiceResult result;
+        try
+        {
+            result = kind switch
+            {
+                "units" => await units.DeleteAsync(id, ct), "types" => await types.DeleteAsync(id, ct),
+                "products" => await products.DeleteAsync(id, ct), "suppliers" => await suppliers.DeleteAsync(id, ct),
+                _ => await services.DeleteAsync(id, ct)
+            };
+        }
+        catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex)) { result = WriteConflict(); }
+        if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+        if (result.Succeeded) return Saved(kind, result);
+        TempData["Error"] = result.Message ?? "Không thể xóa dữ liệu.";
+        return RedirectToAction(nameof(Index), new { kind });
+    }
+
+    private static bool ValidId(string? id) => !string.IsNullOrWhiteSpace(id) && id.Length <= 20;
+    private static ServiceResult WriteConflict() => ServiceResult.Conflict("Dữ liệu vừa thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.");
+    private IActionResult ReadFailure(ServiceResult result) => result.ErrorCode switch
+    {
+        ServiceErrorCode.Forbidden => Forbid(), ServiceErrorCode.NotFound => NotFound(),
+        _ => StatusCode((int)result.ErrorCode, result.Message)
+    };
+    private IActionResult Saved(string kind, ServiceResult result)
+    {
+        TempData["Success"] = result.Message ?? "Đã lưu dữ liệu thành công.";
+        return RedirectToAction(nameof(Index), new { kind });
+    }
+    private void AddErrors(ServiceResult result)
+    {
+        foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, error);
+        if (result.Errors.Count == 0) ModelState.AddModelError(string.Empty, result.Message ?? "Không thể lưu dữ liệu.");
+    }
+
+    private decimal ValidateInput(string kind, CatalogPageInput input, bool isEdit)
+    {
+        input.Name = input.Name?.Trim();
+        input.Code = input.Code?.Trim();
+        input.ReferenceId = input.ReferenceId?.Trim();
+        if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > NameLimit(kind))
+            ModelState.AddModelError("Input.Name", $"Tên bắt buộc, tối đa {NameLimit(kind)} ký tự.");
+        if (kind == "services" && !isEdit && (!ValidId(input.Code) || !input.Code!.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
+            ModelState.AddModelError("Input.Code", "Mã dịch vụ bắt buộc, tối đa 20 ký tự chữ/số/gạch ngang/gạch dưới.");
+        if ((kind is "products" or "types") && !ValidId(input.ReferenceId))
+            ModelState.AddModelError("Input.ReferenceId", "Vui lòng chọn danh mục liên quan.");
+        if (kind == "suppliers")
+        {
+            if (input.Address?.Length > 255) ModelState.AddModelError("Input.Address", "Địa chỉ tối đa 255 ký tự.");
+            if (input.Phone?.Length > 20 || !ValidationHelpers.IsValidVietnamPhone(input.Phone, required: false))
+                ModelState.AddModelError("Input.Phone", "Số điện thoại không hợp lệ.");
+        }
+        if (kind is not ("products" or "types" or "services")) return 0m;
+        // Accept one decimal separator, no grouping or exponent. Client and server agree across locales.
+        var raw = (input.Amount ?? "").Trim().Replace(',', '.');
+        if (raw.Length > 32 || !decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
+            || amount < 0 || amount > (kind == "types" ? MaxProfitPercent : MaxMoney)
+            || Math.Round(amount, kind == "types" ? 4 : 2) != amount)
+        {
+            ModelState.AddModelError("Input.Amount", kind == "types"
+                ? "Nhập phần trăm không âm, tối đa 4 chữ số thập phân, trong giới hạn cho phép. Ví dụ 10 cho 10%."
+                : "Nhập số tiền không âm, tối đa 2 chữ số thập phân, trong giới hạn cho phép.");
+            return 0m;
+        }
+        return amount;
+    }
+
+    private sealed record Loaded(CatalogPageInput Input, bool PriceLocked = false);
+    private static ServiceResult<Loaded> Convert<T>(ServiceResult<T> source, Func<T, Loaded> map) => source.Succeeded
+        ? ServiceResult<Loaded>.Ok(map(source.Data!))
+        : ServiceResult<Loaded>.Fail(source.ErrorCode, source.Errors.ToArray());
+
+    private async Task<ServiceResult<Loaded>> LoadAsync(string kind, string id, CancellationToken ct) => kind switch
+    {
+        "units" => Convert(await units.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, AllowDecimal = x.AllowDecimal })),
+        "types" => Convert(await types.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.UnitId, Amount = Number(x.ProfitRate * 100m) })),
+        "products" => Convert(await products.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.ProductTypeId, Amount = Number(x.PurchasePrice), IsActive = x.IsActive }, x.HasTransactions)),
+        "suppliers" => Convert(await suppliers.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Address = x.Address, Phone = x.Phone, IsActive = x.IsActive })),
+        _ => Convert(await services.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Amount = Number(x.BasicPrice), IsActive = x.IsActive }))
+    };
+
+    private async Task<IActionResult> EditorAsync(string kind, string? id, CatalogPageInput input, bool priceLocked, CancellationToken ct)
+    {
+        IReadOnlyList<SelectListItem> refs = [];
+        if (kind == "products") refs = (await types.GetAllAsync(ct)).Select(x => new SelectListItem($"{x.Name} ({x.UnitName})", x.Id)).ToArray();
+        if (kind == "types") refs = (await units.GetAllAsync(ct)).Select(x => new SelectListItem(x.Name, x.Id)).ToArray();
+        return View("Editor", new CatalogPageEditorViewModel
+        {
+            Kind = kind, Title = Label(kind)!, Id = id, Input = input, PriceLocked = priceLocked,
+            References = refs, NameLimit = NameLimit(kind)
+        });
+    }
+}
