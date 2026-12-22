@@ -233,8 +233,7 @@ public sealed class SaleService : ISaleService
             _db.ChangeTracker.Clear();
             return ServiceResult<SaleReceiptDto>.Conflict("Số phiếu đã được ghi nhận; tồn kho không bị trừ lần thứ hai.");
         }
-        catch (Exception exception) when (exception is SqlException { Number: 1205 } ||
-            exception is DbUpdateException { InnerException: SqlException { Number: 1205 } })
+        catch (Exception exception) when (DatabaseWriteConflicts.IsDeadlock(exception))
         {
             _db.ChangeTracker.Clear();
             return ServiceResult<SaleReceiptDto>.Conflict("Dữ liệu đang được cập nhật; hãy thử lại cùng số phiếu.");

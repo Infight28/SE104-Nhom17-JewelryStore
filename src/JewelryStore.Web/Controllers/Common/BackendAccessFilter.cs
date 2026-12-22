@@ -2,8 +2,6 @@ using JewelryStore.Web.Data;
 using JewelryStore.Web.Services.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Data.SqlClient;
-using Microsoft.EntityFrameworkCore;
 
 namespace JewelryStore.Web.Controllers.Common;
 
@@ -28,8 +26,7 @@ public sealed class BackendAccessFilter(ApplicationDbContext db, ICurrentUserAcc
 
     public Task OnExceptionAsync(ExceptionContext context)
     {
-        var sql = context.Exception as SqlException ?? context.Exception.InnerException as SqlException;
-        if (context.Exception is DbUpdateConcurrencyException || sql?.Number is 1205 or 1222 or 2601 or 2627)
+        if (DatabaseWriteConflicts.IsWriteConflict(context.Exception))
         {
             context.Result = new ConflictObjectResult(new { succeeded = false, message = "Dữ liệu đã thay đổi hoặc mã đã được sử dụng. Hãy tải lại và kiểm tra chứng từ." });
             context.ExceptionHandled = true;

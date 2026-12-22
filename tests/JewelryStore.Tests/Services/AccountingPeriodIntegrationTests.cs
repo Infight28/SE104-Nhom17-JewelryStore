@@ -7,7 +7,6 @@ using JewelryStore.Web.Models.Enums;
 using JewelryStore.Web.Services.Common;
 using JewelryStore.Web.Services.Implementations;
 using JewelryStore.Web.Services.Reports;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -169,15 +168,21 @@ public sealed class AccountingPeriodIntegrationTests
         var saleService = f.Sales();
         var periodService = Periods(f);
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var saleTask = Task.Run(async () => { await gate.Task; return await ConflictOnDeadlock(() => saleService.CreateAsync(Sale())); });
-        var closeTask = Task.Run(async () => { await gate.Task; return await ConflictOnDeadlock(() => periodService.ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" })); });
+        var saleTask = Task.Run(async () => { await gate.Task; return await saleService.CreateAsync(Sale()); });
+        var closeTask = Task.Run(async () => { await gate.Task; return await periodService.ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" }); });
         gate.SetResult();
         await Task.WhenAll(saleTask, closeTask);
         Assert.True(saleTask.Result.Succeeded || closeTask.Result.Succeeded);
+        if (!saleTask.Result.Succeeded)
+            Assert.Equal(ServiceErrorCode.Conflict, saleTask.Result.ErrorCode);
         if (!closeTask.Result.Succeeded)
+        {
+            Assert.Equal(ServiceErrorCode.Conflict, closeTask.Result.ErrorCode);
             Assert.True((await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" })).Succeeded);
+        }
         var check = f.OpenContext();
         var committedSales = await check.PhieuBanHangs.CountAsync();
+        Assert.Equal(saleTask.Result.Succeeded ? 1 : 0, committedSales);
         var stock = await check.BaoCaoTonKhoThangs.SingleAsync(x => x.MaSP == TestDatabase.ProductCode);
         Assert.Equal((decimal)committedSales, stock.SoLuongBan);
         Assert.Equal(3m - committedSales, stock.TonCuoi);
@@ -187,14 +192,6 @@ public sealed class AccountingPeriodIntegrationTests
         Assert.Equal(ServiceErrorCode.Conflict, (await f.Sales().CreateAsync(Sale())).ErrorCode);
     }
 
-    // BackendAccessFilter chuyển SQL deadlock thành HTTP 409; kiểm tra rollback bằng cùng kết quả ở mức service.
-    private static async Task<ServiceResult<T>> ConflictOnDeadlock<T>(Func<Task<ServiceResult<T>>> action)
-    {
-        try { return await action(); }
-        catch (SqlException ex) when (ex.Number == 1205) { return ServiceResult<T>.Conflict("SQL deadlock; giao dịch bị rollback."); }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 1205 })
-        { return ServiceResult<T>.Conflict("SQL deadlock; giao dịch bị rollback."); }
-    }
 }
 
 internal static class ReportTestData

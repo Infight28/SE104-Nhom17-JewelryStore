@@ -28,6 +28,21 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
     public async Task<ServiceResult<AccountingPeriodDto>> ChangeStatusAsync(ChangePeriodStatusRequest request,
         CancellationToken cancellationToken = default)
     {
+        try
+        {
+            return await ChangeStatusCoreAsync(request, cancellationToken);
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            // The core method's transaction is disposed before this conflict is returned.
+            db.ChangeTracker.Clear();
+            return ServiceResult<AccountingPeriodDto>.Conflict("Dữ liệu đang được cập nhật; hãy tải lại và thử chốt/khóa kỳ.");
+        }
+    }
+
+    private async Task<ServiceResult<AccountingPeriodDto>> ChangeStatusCoreAsync(ChangePeriodStatusRequest request,
+        CancellationToken cancellationToken)
+    {
         if (!TryMonth(request.Year, request.Month, out var start))
             return ServiceResult<AccountingPeriodDto>.Validation("Tháng/năm kế toán không hợp lệ.");
         if (request.TargetStatus is not ("Đã chốt" or "Đã khóa"))
