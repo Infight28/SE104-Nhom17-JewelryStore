@@ -8,7 +8,7 @@ Source JS `ROLE_LABELS`, `PERM_DEFS`, `defaultPermsForRole()` và `can()` cho th
 | Lập phiếu dịch vụ, thu tiền | Không | Có | Không |
 | Lập phiếu mua | Không | Không | Có |
 | Lập phiếu kiểm kê | Không | Không | Có |
-| Duyệt / từ chối phiếu | Có | Không | Không |
+| Duyệt/từ chối phiếu mua; xác nhận kiểm kê | Có | Không | Không |
 | Quản lý danh mục | Có | Không | Không |
 | Xem báo cáo / khóa kỳ | Có | Không | Không |
 | Quy định và tài khoản | Có | Không | Không |
@@ -16,3 +16,8 @@ Source JS `ROLE_LABELS`, `PERM_DEFS`, `defaultPermsForRole()` và `can()` cho th
 Đây là **bộ quyền mặc định** khi tạo tài khoản demo. Prototype có chức năng cấp/thu hồi một số quyền. Quy tắc cứng: `manager` không được lập/sửa phiếu; khi xây dựng Backend cần thiết kế policy rõ, đồng thời xác minh với BM/QĐ và thầy cô trước khi khóa thiết kế.
 
 Backend phải kiểm tra trong Controller/Service; không dựa vào menu đã ẩn, `localStorage` hoặc role do client gửi.
+
+
+## Tích hợp Backend mua/bán theo V6
+
+Tên vai trò lưu trong Database/claim: `QuanLy`, `NhanVienBanHang`, `NhanVienKho`. API kiểm tra cả tình trạng tài khoản trong `NGUOIDUNG`; vai trò không nhận ra không được mặc định thành nhân viên bán hàng. Phiếu bán không cần duyệt theo V6; chính sách chỉ duyệt mua số lượng lớn vẫn chờ nhóm xác nhận ngưỡng. Chức năng cấp quyền tùy chỉnh trong Prototype chưa được coi là policy Backend đã hoàn thành.

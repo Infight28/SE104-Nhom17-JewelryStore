@@ -1,0 +1,60 @@
+name: Backend SQL Server tests
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Chỉ dành cho container test dùng một lần trong job này.
+          MSSQL_SA_PASSWORD: "JewelryStore_CI_2026!Test"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'JewelryStore_CI_2026!Test' -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TEST_SQLSERVER_CONNECTION: "Server=localhost,1433;Database=master;User Id=sa;Password=JewelryStore_CI_2026!Test;Encrypt=True;TrustServerCertificate=True"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build backend and tests
+        run: dotnet build tests/JewelryStore.Tests/JewelryStore.Tests.csproj -c Release
+      - name: Run tests using canonical migrations and isolated databases
+        run: dotnet test tests/JewelryStore.Tests/JewelryStore.Tests.csproj --no-build -c Release --logger "trx;LogFileName=backend.trx" --results-directory TestResults
+      - name: Verify all tests executed
+        if: success()
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("TestResults/backend.trx").getroot()
+          counts = root.find(".//{*}Counters")
+          assert counts is not None, "Missing test counters"
+          total = int(counts.attrib["total"])
+          assert total > 0, "No tests executed"
+          assert int(counts.attrib["executed"]) == total, "SQL integration tests were skipped"
+          assert int(counts.attrib["passed"]) == total, counts.attrib
+          print(f"Executed and passed: {total}/{total}")
+          PY
+      - name: Save test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: TestResults/
+          retention-days: 14
