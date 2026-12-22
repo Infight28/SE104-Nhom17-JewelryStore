@@ -1,0 +1,17 @@
+@{
+    ViewData["Title"] = "Không có quyền truy cập";
+}
+
+<section class="card" style="max-width:680px;margin:28px auto;text-align:center;padding:34px 28px;" aria-labelledby="access-denied-heading">
+    <span class="badge badge-danger" style="margin-bottom:12px;">KHÔNG CÓ QUYỀN TRUY CẬP</span>
+    <h1 id="access-denied-heading" style="font-size:2rem;color:var(--obsidian);margin-bottom:10px;">Bạn không có quyền sử dụng chức năng này</h1>
+    <p class="muted" style="max-width:520px;margin:0 auto 20px;line-height:1.65;">Nếu cần hỗ trợ về tài khoản, vui lòng liên hệ Quản lý cửa hàng.</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Index">Quay lại tài khoản</a>
+    }
+    else
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+    }
+</section>

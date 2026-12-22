@@ -1,0 +1,59 @@
+@model IReadOnlyList<AccountSummaryViewModel>
+@{
+    ViewData["Title"] = "Danh sách nhân viên";
+    string RoleDisplay(string role) => role switch
+    {
+        "QuanLy" => "Quản lý cửa hàng",
+        "NhanVienBanHang" => "Nhân viên bán hàng",
+        "NhanVienKho" => "Nhân viên kho",
+        _ => "Chưa xác định"
+    };
+}
+
+<div class="page-header">
+    <div>
+        <h1>Danh sách nhân viên</h1>
+        <p class="page-subtitle">Tra cứu tài khoản, vai trò và tình trạng nhân viên.</p>
+    </div>
+    <div class="header-actions-group">
+        <a class="btn btn-outline" asp-controller="Account" asp-action="Index">Quay lại tài khoản</a>
+    </div>
+</div>
+
+<section class="card" aria-labelledby="users-heading">
+    <h2 id="users-heading" class="card-title"><span class="card-title-left">Tài khoản nhân viên</span><span class="badge badge-gold">@Model.Count nhân viên</span></h2>
+    @if (Model.Count == 0)
+    {
+        <p class="muted">Chưa có tài khoản nhân viên để hiển thị.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã nhân viên</th>
+                        <th scope="col">Họ và tên</th>
+                        <th scope="col">Tên đăng nhập</th>
+                        <th scope="col">Vai trò</th>
+                        <th scope="col">Tình trạng</th>
+                        <th scope="col">Quyền chuyển ngược trạng thái dịch vụ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var employee in Model)
+                    {
+                        <tr>
+                            <td class="code-mono">@employee.MaNV</td>
+                            <td>@employee.TenNV</td>
+                            <td>@employee.TenDangNhap</td>
+                            <td>@RoleDisplay(employee.VaiTro)</td>
+                            <td><span class="badge @(employee.TinhTrang == "Đang làm việc" ? "badge-success" : "badge-muted")">@employee.TinhTrang</span></td>
+                            <td>@(employee.CoQuyenChuyenNguoc ? "Có" : "Không")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>

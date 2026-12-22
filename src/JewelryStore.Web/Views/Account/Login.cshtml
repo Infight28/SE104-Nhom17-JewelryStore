@@ -1,0 +1,75 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập hệ thống";
+    ViewData["StandaloneLayout"] = true;
+}
+
+<main class="login-screen">
+    <div class="login-shell">
+        <section class="login-showcase" aria-label="SevenTeen Jewellers">
+            <div>
+                <span class="badge badge-gold" style="background:rgba(216,181,106,0.22);color:var(--gold-200);border:1px solid rgba(216,181,106,0.4);">
+                    SEVENTEEN JEWELLERS • NHÓM 17 SE104
+                </span>
+                <h1>Quản lý <em>Vàng Bạc &amp; Đá Quý</em> chuẩn mực</h1>
+                <p>Cổng nội bộ dành cho Quản lý cửa hàng, Nhân viên bán hàng và Nhân viên kho.</p>
+            </div>
+
+            <div class="login-3d-stage">
+                <div class="login-3d-card">
+                    <div class="diamond-3d-scene" aria-hidden="true">
+                        <div class="diamond-3d-spin">
+                            <div class="diamond-3d-facet"></div>
+                            <div class="diamond-3d-facet"></div>
+                            <div class="diamond-3d-facet"></div>
+                        </div>
+                    </div>
+                    <div class="login-3d-frame">
+                        <div class="glare-layer" aria-hidden="true"></div>
+                        <img src="~/images/hero-showcase.jpg" alt="Bộ sưu tập trang sức SevenTeen Jewellers" />
+                        <div class="login-3d-caption">
+                            <div style="font-size:0.7rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold-200);font-weight:700;">HỆ THỐNG NỘI BỘ 3 VAI TRÒ</div>
+                            <div style="font-family:var(--font-serif);font-size:1.35rem;color:#fff;font-weight:600;">SevenTeen Jewellers</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <p style="font-size:0.76rem;">Quản lý cửa hàng • Nhân viên bán hàng • Nhân viên kho</p>
+        </section>
+
+        <section class="login-form-side" aria-labelledby="login-heading">
+            <div style="margin-bottom:18px;">
+                <div style="font-size:0.74rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-600);font-weight:700;">ĐĂNG NHẬP NHÂN SỰ</div>
+                <h2 id="login-heading" style="font-size:1.95rem;color:var(--obsidian);margin-top:4px;">SevenTeen Jewellers</h2>
+                <p class="muted" style="margin:4px 0 0;">Đăng nhập bằng tài khoản nhân viên được cấp.</p>
+            </div>
+
+            <partial name="_Alerts" />
+
+            <form asp-controller="Account" asp-action="Login" method="post" data-account-form novalidate>
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert" tabindex="-1"></div>
+
+                <div class="form-group">
+                    <label asp-for="Username">Tên đăng nhập <span class="req">*</span></label>
+                    <input asp-for="Username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="50" placeholder="Nhập tên đăng nhập" aria-describedby="username-error" required />
+                    <span asp-validation-for="Username" id="username-error" class="field-validation-error"></span>
+                </div>
+
+                <div class="form-group">
+                    <label asp-for="Password">Mật khẩu <span class="req">*</span></label>
+                    <input asp-for="Password" type="password" autocomplete="current-password" maxlength="128" placeholder="Nhập mật khẩu" aria-describedby="password-error" required />
+                    <span asp-validation-for="Password" id="password-error" class="field-validation-error"></span>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:11px 16px;margin-top:6px;">Đăng nhập hệ thống</button>
+            </form>
+        </section>
+    </div>
+</main>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

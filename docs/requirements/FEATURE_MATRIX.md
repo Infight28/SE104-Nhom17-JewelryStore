@@ -22,3 +22,8 @@ Nguồn tham chiếu: `prototype/SevenTeenJewellers_Nhom17.html` (bản người
 - Tra cứu nhiều tiêu chí (SĐT, tên, mã phiếu...), xem lịch sử giao dịch khách.
 - Báo cáo có chọn tháng, mặc định tháng hiện tại, số liệu demo sẵn.
 - Vai trò tách người lập phiếu và người duyệt phiếu, không chỉ ẩn button bằng JS.
+
+
+## Bản tích hợp Backend mua/bán
+
+Nhánh sửa đã bổ sung API danh mục sản phẩm/loại/đơn vị/nhà cung cấp, phiếu mua, phiếu bán, tra cứu tồn và dữ liệu báo cáo mua/bán theo schema chung. Đây là phần API; các mức mô phỏng UI ở bảng trên không phải kết quả nghiệm thu tích hợp. Cách chạy, phạm vi chưa ghép và quy tắc hiện hành nằm trong [hướng dẫn Backend](../backend/BACKEND_SALES_INVENTORY_CUONG.md). Duyệt/sửa/hủy phải theo V6/DB contract, không sao chép toàn bộ luồng của Prototype.

@@ -1,0 +1,337 @@
+// ERD V3 - Nhóm 17 - đồng bộ quyết định 21/12/2026 với Word V6 và InitialCreate
+// CHECK dùng biểu thức SQL Server; Note là ghi chú nghiệp vụ.
+// ChenhLech là computed column PERSISTED trong InitialCreate.
+// DBML mô tả thiết kế logic; các tên và biểu thức CHECK/index vật lý xem EF Core migrations.
+
+Table DONVITINH {
+  MaDVT varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaDVT, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenDVT nvarchar(50) [not null, unique, check: `LEN(REPLACE(REPLACE(REPLACE(TenDVT, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  ChoPhepSoLe bit [not null]
+
+  Note: 'Kiểm tra số lượng theo ChoPhepSoLe qua đơn vị của loại sản phẩm; bảo toàn dữ liệu lịch sử khi đổi đơn vị.'
+}
+
+Table LOAISANPHAM {
+  MaLoaiSP varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaLoaiSP, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenLoaiSP nvarchar(100) [not null, unique, check: `LEN(REPLACE(REPLACE(REPLACE(TenLoaiSP, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  MaDVT varchar(20) [not null]
+  PhanTramLoiNhuan decimal(9,6) [not null, check: `PhanTramLoiNhuan >= 0`]
+}
+
+Table SANPHAM {
+  MaSP varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaSP, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenSP nvarchar(150) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(TenSP, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  MaLoaiSP varchar(20) [not null]
+  DonGiaMua decimal(19,2) [not null, check: `DonGiaMua >= 0`]
+  SoLuongTon decimal(18,3) [not null, default: 0, check: `SoLuongTon >= 0`]
+  TinhTrang nvarchar(50) [not null, default: `N'Đang kinh doanh'`, check: `TinhTrang IN (N'Đang kinh doanh', N'Ngừng kinh doanh')`]
+
+  Note: 'Tồn ban đầu bằng 0. Chỉ phiếu mua đã duyệt tăng tồn và cập nhật giá mua; phiếu bán hợp lệ giảm tồn. Kiểm kê không đổi tồn.'
+}
+
+Table NHACUNGCAP {
+  MaNCC varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaNCC, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenNCC nvarchar(150) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(TenNCC, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  DiaChi nvarchar(255)
+  SoDienThoai varchar(20)
+  TinhTrang nvarchar(50) [not null, default: `N'Đang hợp tác'`, check: `TinhTrang IN (N'Đang hợp tác', N'Ngừng hợp tác')`]
+}
+
+Table DICHVU {
+  MaDichVu varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaDichVu, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenDichVu nvarchar(150) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(TenDichVu, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  DonGiaCoBan decimal(19,2) [not null, check: `DonGiaCoBan >= 0`]
+  TinhTrang nvarchar(50) [not null, default: `N'Đang hoạt động'`, check: `TinhTrang IN (N'Đang hoạt động', N'Ngừng hoạt động')`]
+}
+
+Table NGUOIDUNG {
+  MaNV varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaNV, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  TenNV nvarchar(100) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(TenNV, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  VaiTro varchar(20) [not null, check: `VaiTro IN ('NhanVienBanHang', 'NhanVienKho', 'QuanLy')`]
+  TenDangNhap varchar(50) [not null, unique, check: `LEN(REPLACE(REPLACE(REPLACE(TenDangNhap, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  MatKhau varchar(255) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(MatKhau, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  CoQuyenChuyenNguoc bit [not null, default: 0]
+  TinhTrang nvarchar(30) [not null, default: `N'Đang làm việc'`, check: `TinhTrang IN (N'Đang làm việc', N'Đã nghỉ việc')`]
+
+  Note: 'Ba vai trò NhanVienBanHang, NhanVienKho và QuanLy. MatKhau lưu chuỗi băm. Backend kiểm tra quyền và tình trạng tài khoản.'
+}
+
+Table PHIEUMUAHANG {
+  SoPhieuMua varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(SoPhieuMua, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  NgayLap datetime2(0) [not null]
+  MaNCC varchar(20) [not null]
+  MaNV_Lap varchar(20) [not null]
+  TrangThaiXuLy nvarchar(30) [not null, default: `N'Chờ duyệt'`, check: `TrangThaiXuLy IN (N'Chờ duyệt', N'Đã duyệt', N'Từ chối')`]
+  MaNV_XuLy varchar(20)
+  NgayXuLy datetime2(0)
+  LyDoXuLy nvarchar(255)
+
+  checks {
+    `(TrangThaiXuLy = N'Chờ duyệt' AND MaNV_XuLy IS NULL AND NgayXuLy IS NULL AND LyDoXuLy IS NULL) OR (TrangThaiXuLy = N'Đã duyệt' AND MaNV_XuLy IS NOT NULL AND NgayXuLy IS NOT NULL AND LyDoXuLy IS NULL) OR (TrangThaiXuLy = N'Từ chối' AND MaNV_XuLy IS NOT NULL AND NgayXuLy IS NOT NULL AND LyDoXuLy IS NOT NULL AND LEN(REPLACE(REPLACE(REPLACE(LyDoXuLy, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0)` [name: 'CK_PM_XuLy']
+    `(MaNV_XuLy IS NULL OR MaNV_XuLy <> MaNV_Lap) AND (NgayXuLy IS NULL OR NgayXuLy >= NgayLap)` [name: 'CK_PM_NguoiNgayXuLy']
+  }
+
+  Note: 'Chờ duyệt chưa tăng tồn hay đổi giá. Quản lý đang làm việc, khác người lập, duyệt hoặc từ chối đúng một lần. Chỉ người lập sửa khi chờ duyệt; phiếu đã xử lý không sửa/xóa. Duyệt và cập nhật tồn/giá trong một transaction. Báo cáo nhập theo NgayXuLy khi Đã duyệt.'
+}
+
+Table CT_PHIEUMUAHANG {
+  MaCTPM bigint [pk, increment, not null]
+  SoPhieuMua varchar(20) [not null]
+  SoDong int [not null, check: `SoDong > 0`]
+  MaSP varchar(20) [not null]
+  SoLuong decimal(18,3) [not null, check: `SoLuong > 0`]
+  DonGiaMua decimal(19,2) [not null, check: `DonGiaMua > 0`]
+
+  indexes {
+    (SoPhieuMua, SoDong) [unique]
+    (SoPhieuMua, MaSP) [unique]
+  }
+
+  Note: 'Số lượng phù hợp đơn vị; mỗi mã sản phẩm chỉ có một dòng trong phiếu. Giá lịch sử giữ nguyên; không nhập hồi tố.'
+}
+
+Table PHIEUBANHANG {
+  SoPhieuBan varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(SoPhieuBan, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  NgayLap datetime2(0) [not null]
+  TenKhachHang nvarchar(100)
+  MaNV_Lap varchar(20) [not null]
+  PhuongThucThanhToan nvarchar(30) [not null, check: `PhuongThucThanhToan IN (N'Tiền mặt', N'Chuyển khoản')`]
+  TongTien decimal(19,2) [not null, check: `TongTien >= 0`]
+  SoTienNhan decimal(19,2) [not null, check: `SoTienNhan >= 0`]
+
+  checks {
+    `(PhuongThucThanhToan = N'Tiền mặt' AND SoTienNhan >= TongTien) OR (PhuongThucThanhToan = N'Chuyển khoản' AND SoTienNhan = TongTien)` [name: 'CK_PB_ThanhToan']
+  }
+
+  Note: 'Không cần duyệt; lưu hợp lệ và thanh toán đủ thì có hiệu lực. Tổng tiền bằng tổng thành tiền dòng đã làm tròn. Có ít nhất một dòng chi tiết.'
+}
+
+Table CT_PHIEUBANHANG {
+  MaCTPB bigint [pk, increment, not null]
+  SoPhieuBan varchar(20) [not null]
+  SoDong int [not null, check: `SoDong > 0`]
+  MaSP varchar(20) [not null]
+  SoLuong decimal(18,3) [not null, check: `SoLuong > 0`]
+  DonGiaBan decimal(19,2) [not null, check: `DonGiaBan >= 0`]
+
+  indexes {
+    (SoPhieuBan, SoDong) [unique]
+  }
+
+  Note: 'Kiểm tra tổng số lượng cùng MaSP, giảm tồn có điều kiện trong transaction; lỗi hoặc thiếu tồn thì rollback.'
+}
+
+Table THAMSO {
+  MaThamSo tinyint [pk, not null, check: `MaThamSo = 1`]
+  TiLeTraTruoc decimal(5,4) [not null, default: 0.5000, check: `TiLeTraTruoc BETWEEN 0 AND 1`]
+
+  Note: 'Seed duy nhất MaThamSo = 1; không thêm/xóa dòng tham số.'
+}
+
+Table PHIEUDICHVU {
+  SoPhieuDV varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(SoPhieuDV, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  NgayLap datetime2(0) [not null]
+  TenKhachHang nvarchar(100) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(TenKhachHang, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  SoDienThoai varchar(20) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(SoDienThoai, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  MaNV_Lap varchar(20) [not null]
+  TiLeTraTruocApDung decimal(5,4) [not null, check: `TiLeTraTruocApDung BETWEEN 0 AND 1`]
+
+  Note: 'Không cần duyệt; sao chép tỷ lệ trả trước hiện hành. Có ít nhất một dòng. Trạng thái chung suy ra từ chi tiết.'
+}
+
+Table CT_PHIEUDICHVU {
+  MaChiTiet bigint [pk, increment, not null]
+  SoPhieuDV varchar(20) [not null]
+  SoDong int [not null, check: `SoDong > 0`]
+  MaDichVu varchar(20) [not null]
+  DonGiaDichVu decimal(19,2) [not null, check: `DonGiaDichVu >= 0`]
+  ChiPhiRieng decimal(19,2) [not null, default: 0, check: `ChiPhiRieng >= 0`]
+  SoLuong int [not null, check: `SoLuong > 0`]
+  TraTruoc decimal(19,2) [not null, check: `TraTruoc >= 0`]
+  NgayGiaoDuKien date [not null]
+  TinhTrang nvarchar(20) [not null, default: `N'Chưa giao'`, check: `TinhTrang IN (N'Chưa giao', N'Đã giao')`]
+  GhiChu nvarchar(500)
+  MoTaMonDo nvarchar(500)
+  TinhTrangTiepNhan nvarchar(500)
+
+  indexes {
+    (SoPhieuDV, SoDong) [unique]
+  }
+
+  checks {
+    `(MoTaMonDo IS NULL AND TinhTrangTiepNhan IS NULL) OR (MoTaMonDo IS NOT NULL AND TinhTrangTiepNhan IS NOT NULL AND LEN(REPLACE(REPLACE(REPLACE(MoTaMonDo, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0 AND LEN(REPLACE(REPLACE(REPLACE(TinhTrangTiepNhan, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0 AND SoLuong = 1)` [name: 'CK_CTDV_MonDo']
+    `TraTruoc <= ROUND(SoLuong * (DonGiaDichVu + ChiPhiRieng), 2)` [name: 'CK_CTDV_TraTruoc']
+  }
+
+  Note: 'Backend kiểm tra mức trả trước tối thiểu làm tròn lên 2 chữ số và ngày giao không trước ngày lập. Khi nhận giữ đồ, mỗi dòng một món; hai trường mô tả bắt buộc.'
+}
+
+Table THUTIENDICHVU {
+  MaPhieuThuDV varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaPhieuThuDV, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  SoPhieuDV varchar(20) [not null]
+  NgayThu datetime2(0) [not null]
+  SoTienThu decimal(19,2) [not null, check: `SoTienThu > 0`]
+  LoaiThu nvarchar(50) [not null, check: `LoaiThu IN (N'Thu trả trước', N'Thu phần còn lại')`]
+  HinhThucThanhToan nvarchar(30) [not null, check: `HinhThucThanhToan IN (N'Tiền mặt', N'Chuyển khoản')`]
+  MaNV_Thu varchar(20) [not null]
+  GhiChu nvarchar(255)
+
+  Note: 'NgayThu không trước NgayLap. Tổng tiền thu không vượt tổng phiếu. Chỉ lập chứng từ thu ban đầu nếu tổng trả trước > 0.'
+}
+
+Table LICHSUTINHTRANG {
+  MaLichSu bigint [pk, increment, not null]
+  MaChiTiet bigint [not null]
+  MaNV varchar(20) [not null]
+  ThoiDiemCapNhat datetime2(0) [not null, default: `SYSDATETIME()`]
+  TinhTrangCu nvarchar(20) [not null, check: `TinhTrangCu IN (N'Chưa giao', N'Đã giao')`]
+  TinhTrangMoi nvarchar(20) [not null, check: `TinhTrangMoi IN (N'Chưa giao', N'Đã giao')`]
+  LyDo nvarchar(500)
+
+  checks {
+    `TinhTrangMoi <> TinhTrangCu` [name: 'CK_LSTT_ThayDoi']
+    `TinhTrangCu <> N'Đã giao' OR TinhTrangMoi <> N'Chưa giao' OR (LyDo IS NOT NULL AND LEN(REPLACE(REPLACE(REPLACE(LyDo, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0)` [name: 'CK_LSTT_LyDo']
+  }
+
+  Note: 'Chuyển ngược phải có quyền; cập nhật trạng thái và lịch sử trong cùng transaction.'
+}
+
+Table PHIEUKIEMKE {
+  SoPhieuKK varchar(20) [pk, not null, check: `LEN(REPLACE(REPLACE(REPLACE(SoPhieuKK, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  NgayKiemKe datetime2(0) [not null]
+  MaNV_KiemKe varchar(20) [not null]
+  TrangThaiXacNhan nvarchar(30) [not null, default: `N'Chờ xác nhận'`, check: `TrangThaiXacNhan IN (N'Chờ xác nhận', N'Đã xác nhận')`]
+  MaNV_XacNhan varchar(20)
+  NgayXacNhan datetime2(0)
+  GhiChu nvarchar(255)
+
+  checks {
+    `(TrangThaiXacNhan = N'Chờ xác nhận' AND MaNV_XacNhan IS NULL AND NgayXacNhan IS NULL) OR (TrangThaiXacNhan = N'Đã xác nhận' AND MaNV_XacNhan IS NOT NULL AND NgayXacNhan IS NOT NULL AND MaNV_XacNhan <> MaNV_KiemKe AND NgayXacNhan >= NgayKiemKe)` [name: 'CK_PKK_XacNhan']
+  }
+
+  Note: 'Quản lý xác nhận, khác người kiểm kê. Không điều chỉnh tồn kho.'
+}
+
+Table CT_PHIEUKIEMKE {
+  MaCTKK bigint [pk, increment, not null]
+  SoPhieuKK varchar(20) [not null]
+  MaSP varchar(20) [not null]
+  TonHeThong decimal(18,3) [not null, check: `TonHeThong >= 0`]
+  TonThucTe decimal(18,3) [not null, check: `TonThucTe >= 0`]
+  ChenhLech decimal(18,3) [note: 'Cột tính toán: TonThucTe - TonHeThong']
+  LyDoChenhLech nvarchar(255)
+
+  indexes {
+    (SoPhieuKK, MaSP) [unique]
+  }
+
+  checks {
+    `TonThucTe = TonHeThong OR (LyDoChenhLech IS NOT NULL AND LEN(REPLACE(REPLACE(REPLACE(LyDoChenhLech, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0)` [name: 'CK_CTKK_LyDo']
+  }
+
+  Note: 'ChenhLech là cột tính toán trong SQL Server, không nhập tay. Kiểm tra số lượng theo đơn vị.'
+}
+
+Table KYKETOAN {
+  MaKy bigint [pk, increment, not null]
+  Thang int [not null, check: `Thang BETWEEN 1 AND 12`]
+  Nam int [not null, check: `Nam >= 2000`]
+  TrangThai nvarchar(30) [not null, default: `N'Mở'`, check: `TrangThai IN (N'Mở', N'Đã chốt', N'Đã khóa')`]
+  NgayChot datetime2(0)
+  NgayKhoa datetime2(0)
+  MaNV_Chot varchar(20)
+  GhiChu nvarchar(255)
+
+  indexes {
+    (Thang, Nam) [unique]
+  }
+
+  checks {
+    `(TrangThai = N'Mở' AND MaNV_Chot IS NULL AND NgayChot IS NULL AND NgayKhoa IS NULL) OR (TrangThai = N'Đã chốt' AND MaNV_Chot IS NOT NULL AND NgayChot IS NOT NULL AND NgayKhoa IS NULL) OR (TrangThai = N'Đã khóa' AND MaNV_Chot IS NOT NULL AND NgayChot IS NOT NULL AND NgayKhoa IS NOT NULL AND NgayKhoa >= NgayChot)` [name: 'CK_KY_TrangThai']
+  }
+
+  Note: 'Chốt/khóa kỳ là chức năng mở rộng; bảo vệ chứng từ và báo cáo đã chốt.'
+}
+
+Table BAOCAOTONKHO_THANG {
+  MaBCTon bigint [pk, increment, not null]
+  MaKy bigint [not null]
+  MaSP varchar(20) [not null]
+  TonDau decimal(18,3) [not null, check: `TonDau >= 0`]
+  SoLuongMua decimal(18,3) [not null, check: `SoLuongMua >= 0`]
+  SoLuongBan decimal(18,3) [not null, check: `SoLuongBan >= 0`]
+  TonCuoi decimal(18,3) [not null, check: `TonCuoi >= 0`]
+
+  indexes {
+    (MaKy, MaSP) [unique]
+  }
+
+  checks {
+    `TonCuoi = TonDau + SoLuongMua - SoLuongBan` [name: 'CK_BCT_TonCuoi']
+  }
+
+  Note: 'Tồn đầu kỳ đầu tiên = 0; các kỳ sau nối tiếp tồn cuối kỳ trước; chỉ lưu số liệu kỳ đã chốt.'
+}
+
+Table BAOCAODOANHTHU_NGAY {
+  MaBCDT_Ngay bigint [pk, increment, not null]
+  MaKy bigint [not null]
+  Ngay date [not null]
+  SoGiaoDichBan int [not null, check: `SoGiaoDichBan >= 0`]
+  DoanhThuBan decimal(19,2) [not null, check: `DoanhThuBan >= 0`]
+  SoGiaoDichDV int [not null, check: `SoGiaoDichDV >= 0`]
+  DoanhThuDV decimal(19,2) [not null, check: `DoanhThuDV >= 0`]
+  TongDoanhThuNgay decimal(19,2) [not null, check: `TongDoanhThuNgay >= 0`]
+
+  indexes {
+    (MaKy, Ngay) [unique]
+  }
+
+  checks {
+    `TongDoanhThuNgay = DoanhThuBan + DoanhThuDV` [name: 'CK_BCDT_Tong']
+    `SoGiaoDichBan > 0 OR SoGiaoDichDV > 0` [name: 'CK_BCDT_PhatSinh']
+  }
+
+  Note: 'Ngay phải thuộc tháng/năm của MaKy; kiểm tra liên bảng. Doanh thu dịch vụ tính theo tiền thực thu.'
+}
+
+Table NHATKYTHAYDOIQUYDINH {
+  MaNhatKy bigint [pk, increment, not null]
+  LoaiQuyDinh varchar(40) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(LoaiQuyDinh, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  MaDoiTuong varchar(50) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(MaDoiTuong, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  GiaTriCu nvarchar(500)
+  GiaTriMoi nvarchar(500) [not null, check: `LEN(REPLACE(REPLACE(REPLACE(GiaTriMoi, CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0`]
+  ThoiDiemCapNhat datetime2(0) [not null, default: `SYSDATETIME()`]
+  MaNV_CapNhat varchar(20) [not null]
+  GhiChu nvarchar(255)
+
+  Note: 'Chỉ ghi thêm; kiểm tra MaDoiTuong theo LoaiQuyDinh tại Backend.'
+}
+
+// Quan hệ khóa ngoại (không xóa dây chuyền chứng từ)
+Ref: LOAISANPHAM.MaDVT > DONVITINH.MaDVT [delete: no action, update: no action]
+Ref: SANPHAM.MaLoaiSP > LOAISANPHAM.MaLoaiSP [delete: no action, update: no action]
+Ref: PHIEUMUAHANG.MaNCC > NHACUNGCAP.MaNCC [delete: no action, update: no action]
+Ref: PHIEUMUAHANG.MaNV_Lap > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: PHIEUMUAHANG.MaNV_XuLy > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: CT_PHIEUMUAHANG.SoPhieuMua > PHIEUMUAHANG.SoPhieuMua [delete: no action, update: no action]
+Ref: CT_PHIEUMUAHANG.MaSP > SANPHAM.MaSP [delete: no action, update: no action]
+Ref: PHIEUBANHANG.MaNV_Lap > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: CT_PHIEUBANHANG.SoPhieuBan > PHIEUBANHANG.SoPhieuBan [delete: no action, update: no action]
+Ref: CT_PHIEUBANHANG.MaSP > SANPHAM.MaSP [delete: no action, update: no action]
+Ref: PHIEUDICHVU.MaNV_Lap > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: CT_PHIEUDICHVU.SoPhieuDV > PHIEUDICHVU.SoPhieuDV [delete: no action, update: no action]
+Ref: CT_PHIEUDICHVU.MaDichVu > DICHVU.MaDichVu [delete: no action, update: no action]
+Ref: THUTIENDICHVU.SoPhieuDV > PHIEUDICHVU.SoPhieuDV [delete: no action, update: no action]
+Ref: THUTIENDICHVU.MaNV_Thu > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: LICHSUTINHTRANG.MaChiTiet > CT_PHIEUDICHVU.MaChiTiet [delete: no action, update: no action]
+Ref: LICHSUTINHTRANG.MaNV > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: PHIEUKIEMKE.MaNV_KiemKe > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: PHIEUKIEMKE.MaNV_XacNhan > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: CT_PHIEUKIEMKE.SoPhieuKK > PHIEUKIEMKE.SoPhieuKK [delete: no action, update: no action]
+Ref: CT_PHIEUKIEMKE.MaSP > SANPHAM.MaSP [delete: no action, update: no action]
+Ref: KYKETOAN.MaNV_Chot > NGUOIDUNG.MaNV [delete: no action, update: no action]
+Ref: BAOCAOTONKHO_THANG.MaKy > KYKETOAN.MaKy [delete: no action, update: no action]
+Ref: BAOCAOTONKHO_THANG.MaSP > SANPHAM.MaSP [delete: no action, update: no action]
+Ref: BAOCAODOANHTHU_NGAY.MaKy > KYKETOAN.MaKy [delete: no action, update: no action]
+Ref: NHATKYTHAYDOIQUYDINH.MaNV_CapNhat > NGUOIDUNG.MaNV [delete: no action, update: no action]
