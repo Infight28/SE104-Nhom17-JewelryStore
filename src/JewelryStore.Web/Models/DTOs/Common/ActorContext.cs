@@ -19,6 +19,8 @@ public sealed class ActorContext
     public bool EffectiveCanApproveVouchers => IsAuthenticated && Role == UserRole.Manager && CanApproveVouchers;
     public bool EffectiveCanManageCatalog => IsAuthenticated && Role == UserRole.Manager && CanManageCatalog;
     public bool EffectiveCanViewReports => IsAuthenticated && Role == UserRole.Manager && CanViewReports;
+    public bool EffectiveCanViewInventoryReport => IsAuthenticated
+        && Role is UserRole.Manager or UserRole.WarehouseStaff;
 
     public static ActorContext ForRole(string userId, string fullName, UserRole role) => role switch
     {

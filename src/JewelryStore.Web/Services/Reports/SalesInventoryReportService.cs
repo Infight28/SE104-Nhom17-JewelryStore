@@ -20,7 +20,7 @@ public sealed class SalesInventoryReportService(ApplicationDbContext db, ICurren
 {
     public async Task<ServiceResult<MonthlyInventoryReportDto>> GetMonthlyInventoryReportAsync(string? yearMonth = null, CancellationToken cancellationToken = default)
     {
-        var access = await CheckAccessAsync(cancellationToken);
+        var access = await CheckInventoryAccessAsync(cancellationToken);
         if (!access.Succeeded) return ServiceResult<MonthlyInventoryReportDto>.Fail(access.ErrorCode, access.Errors.ToArray());
         if (!TryMonth(yearMonth, out var start, out var end, out var normalized))
             return ServiceResult<MonthlyInventoryReportDto>.Validation("Tháng báo cáo phải có dạng yyyy-MM.");
@@ -90,6 +90,16 @@ public sealed class SalesInventoryReportService(ApplicationDbContext db, ICurren
         return ServiceResult<MonthlyPurchaseReportDto>.Ok(new(normalized, Status(period?.TrangThai),
             rows.Sum(x => x.ApprovedReceiptCount), rows.Sum(x => x.ApprovedTotalAmount),
             rows.Sum(x => x.PendingReceiptCount), rows.Sum(x => x.PendingTotalAmount), rows));
+    }
+
+    private async Task<ServiceResult> CheckInventoryAccessAsync(CancellationToken cancellationToken)
+    {
+        var actor = currentUser.GetCurrentUser();
+        var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
+        if (!access.Succeeded) return access;
+        return actor.EffectiveCanViewInventoryReport
+            ? ServiceResult.Ok()
+            : ServiceResult.Forbidden("Bạn không có quyền xem báo cáo tồn kho.");
     }
 
     private async Task<ServiceResult> CheckAccessAsync(CancellationToken cancellationToken)

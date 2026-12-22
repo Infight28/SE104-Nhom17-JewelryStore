@@ -19,6 +19,7 @@
         : nameParts.Length == 1 ? nameParts[0][..Math.Min(2, nameParts[0].Length)].ToUpperInvariant() : "NV";
     var isAccountHome = currentController == "Account" && currentAction == "Index";
     var isUserList = currentController == "Account" && currentAction == "Users";
+    var isInventoryReport = currentController == "InventoryReports" && currentAction == "Index";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -65,11 +66,15 @@ else
                         </form>
                     </div>
                 </div>
-                <nav class="studio-nav" aria-label="Điều hướng tài khoản">
+                <nav class="studio-nav" aria-label="Điều hướng chính">
                     <a class="studio-navlink @(isAccountHome ? "is-active" : "")" asp-controller="Account" asp-action="Index" aria-current="@(isAccountHome ? "page" : null)">Tài khoản của bạn</a>
                     @if (User.IsInRole("QuanLy"))
                     {
                         <a class="studio-navlink @(isUserList ? "is-active" : "")" asp-controller="Account" asp-action="Users" aria-current="@(isUserList ? "page" : null)">Danh sách nhân viên</a>
+                    }
+                    @if (User.IsInRole("QuanLy") || User.IsInRole("NhanVienKho"))
+                    {
+                        <a class="studio-navlink @(isInventoryReport ? "is-active" : "")" asp-controller="InventoryReports" asp-action="Index" aria-current="@(isInventoryReport ? "page" : null)">Báo cáo tồn kho</a>
                     }
                 </nav>
             </header>
