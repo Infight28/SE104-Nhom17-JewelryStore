@@ -12,6 +12,7 @@ Bản tích hợp dựa trên báo cáo V6 và [DB_CONTRACT](../database/DB_CONT
 - Kỳ Đã chốt hoặc Đã khóa không cho thay đổi chứng từ. Không cho lập hồi tố; thời điểm nghiệp vụ lấy theo giờ Việt Nam từ hệ thống.
 - Mã phiếu lấy một lần khi mở biểu mẫu. Khi gửi lại request phải giữ nguyên mã; trùng mã trả HTTP 409, không ghi nhận lần hai.
 - Báo cáo nhập theo `NgayXuLy` của phiếu mua Đã duyệt; xuất/doanh thu bán theo `NgayLap`. Kỳ đã chốt đọc số liệu đã lưu, không tính lại từ giá hiện hành.
+- Báo cáo tồn tháng cho nhân viên kho tổng hợp và quản lý xem. Đây là truy vấn không ghi dữ liệu; báo cáo doanh thu, báo cáo mua và chốt/khóa kỳ vẫn chỉ dành cho quản lý.
 
 **Đã chốt:** mọi phiếu mua đều cần Quản lý duyệt hoặc từ chối theo V6; không áp dụng ngưỡng số lượng lớn.
 
@@ -26,7 +27,7 @@ Mọi mã danh mục/phiếu là **chuỗi**, dùng mã có sẵn trong Database
 | `/api/v1/purchases` | Tra cứu/lập; `PUT /{code}` sửa phiếu chờ của người lập; `POST /{code}/approve` hoặc `/reject` |
 | `/api/v1/sales` | Tra cứu/lập phiếu bán đã thanh toán |
 | `GET /api/v1/inventory/stock`, `GET /api/v1/inventory/as-of?date=yyyy-MM-dd` | Tồn hiện tại/theo ngày |
-| `GET /api/v1/reports/inventory?yearMonth=yyyy-MM` | Báo cáo tồn tháng |
+| `GET /api/v1/reports/inventory?yearMonth=yyyy-MM` | Báo cáo tồn tháng: kho và quản lý |
 | `GET /api/v1/reports/sales-revenue?yearMonth=yyyy-MM` | Phần doanh thu bán hàng |
 | `GET /api/v1/reports/purchases?yearMonth=yyyy-MM` | Tổng hợp mua hàng |
 
@@ -86,6 +87,6 @@ Harness chỉ nhận đầu vào `Database=master`, tự tạo database `Jewelry
 ## Phần chờ tích hợp
 
 - Đăng nhập dùng tài khoản/claims thật từ `NGUOIDUNG`. Các `X-Dev-*` header đã được bỏ; thử API bằng cookie và antiforgery token theo [hướng dẫn Auth](../auth/AUTH_INTEGRATION.md#kết-nối-giao-diện-với-api).
-- Giao diện hiện tại chưa tự chuyển từ dữ liệu Prototype sang API. Khi ghép Razor, giữ mã phiếu khi người dùng gửi lại và dùng DTO mới.
+- Màn hình `/reports/inventory` đã nối Service thật, xem [hướng dẫn báo cáo tồn](../report/INVENTORY_REPORT_ACCESS.md). Các màn hình mua/bán còn chờ tích hợp; khi ghép Razor, giữ mã phiếu khi người dùng gửi lại và dùng DTO mới.
 - Dịch vụ, kiểm kê, chốt/khóa kỳ và tổng doanh thu bán + dịch vụ thuộc phần tích hợp tiếp theo.
 - Schema hiện tại không có bảng khách hàng/sổ kho riêng: không tạo API CRUD khách hàng hoặc thêm bảng để giữ mô hình cũ. Tra cứu bán hàng dùng mã phiếu/tên khách; mua hàng có thông tin nhà cung cấp.
