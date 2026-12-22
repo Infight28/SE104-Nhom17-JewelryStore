@@ -1,0 +1,55 @@
+@model CreateEmployeeViewModel
+@{
+    ViewData["Title"] = "Thêm nhân viên";
+}
+<div class="page-header">
+    <div><h1>Thêm nhân viên</h1><p class="page-subtitle">Cấp tài khoản nội bộ và vai trò cho nhân viên.</p></div>
+    <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Quay lại danh sách</a>
+</div>
+<section class="card" style="max-width:720px;">
+    <h2 class="card-title">Thông tin tài khoản mới</h2>
+    <form asp-controller="AccountAdmin" asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert" tabindex="-1"></div>
+        <div class="form-grid">
+            <div class="form-group">
+                <label asp-for="EmployeeId">Mã nhân viên <span class="req">*</span></label>
+                <input asp-for="EmployeeId" maxlength="20" pattern="[A-Za-z0-9_.\-]+" required />
+                <span asp-validation-for="EmployeeId" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="FullName">Họ và tên <span class="req">*</span></label>
+                <input asp-for="FullName" maxlength="100" required />
+                <span asp-validation-for="FullName" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Username">Tên đăng nhập <span class="req">*</span></label>
+                <input asp-for="Username" maxlength="50" pattern="[A-Za-z0-9_.\-]+" autocomplete="off" required />
+                <span asp-validation-for="Username" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="Role">Vai trò <span class="req">*</span></label>
+                <select asp-for="Role" required>
+                    <option value="NhanVienBanHang">Nhân viên bán hàng</option>
+                    <option value="NhanVienKho">Nhân viên kho</option>
+                </select>
+                <span asp-validation-for="Role" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label for="Password">Mật khẩu ban đầu <span class="req">*</span></label>
+                <input id="Password" name="Password" type="password" autocomplete="new-password" minlength="6" maxlength="128" required />
+                <span asp-validation-for="Password" class="field-validation-error"></span>
+            </div>
+            <div class="form-group">
+                <label for="ConfirmPassword">Xác nhận mật khẩu <span class="req">*</span></label>
+                <input id="ConfirmPassword" name="ConfirmPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" required />
+                <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
+            </div>
+        </div>
+        <p class="muted">Mật khẩu từ 6 đến 128 ký tự; nên dùng mật khẩu mạnh, riêng cho từng người. Tài khoản được tạo ở tình trạng Đang làm việc. Nhân viên có thể đổi mật khẩu sau khi đăng nhập.</p>
+        <div class="form-actions">
+            <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Đóng</a>
+            <button type="submit" class="btn btn-primary">Lưu</button>
+        </div>
+    </form>
+</section>
