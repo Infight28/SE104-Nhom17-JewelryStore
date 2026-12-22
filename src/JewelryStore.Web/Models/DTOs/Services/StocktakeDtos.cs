@@ -1,0 +1,34 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace JewelryStore.Web.Models.DTOs.Services;
+
+public sealed class StocktakeLineRequest
+{
+    [Required, MaxLength(20)] public string ProductId { get; set; } = string.Empty;
+    public decimal ActualQuantity { get; set; }
+    [MaxLength(255)] public string? Reason { get; set; }
+}
+
+public sealed class CreateStocktakeRequest
+{
+    [Required, MaxLength(20)] public string VoucherCode { get; set; } = string.Empty;
+    public DateOnly? StocktakeDate { get; set; }
+    [MaxLength(255)] public string? Note { get; set; }
+    public List<StocktakeLineRequest> Lines { get; set; } = [];
+}
+
+public sealed class StocktakeFilterRequest
+{
+    public string? Query { get; set; }
+    public string? ConfirmationStatus { get; set; }
+    public DateOnly? FromDate { get; set; }
+    public DateOnly? ToDate { get; set; }
+}
+
+public record StocktakeLineDto(long LineId, string ProductId, string ProductName,
+    string UnitName, bool AllowDecimal, decimal SystemQuantity, decimal ActualQuantity,
+    decimal Difference, string? Reason);
+
+public record StocktakeDto(string VoucherCode, DateTime StocktakeAt, string CreatorId,
+    string CreatorName, string ConfirmationStatus, string? ConfirmedBy, DateTime? ConfirmedAt,
+    string? Note, IReadOnlyList<StocktakeLineDto> Lines);

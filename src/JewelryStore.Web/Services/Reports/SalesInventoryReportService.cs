@@ -50,7 +50,7 @@ public sealed class SalesInventoryReportService(ApplicationDbContext db, ICurren
         List<DailySalesRevenueRowDto> rows;
         if (isSnapshot)
         {
-            rows = await db.BaoCaoDoanhThuNgays.AsNoTracking().Where(x => x.MaKy == period!.MaKy)
+            rows = await db.BaoCaoDoanhThuNgays.AsNoTracking().Where(x => x.MaKy == period!.MaKy && x.SoGiaoDichBan > 0)
                 .OrderBy(x => x.Ngay).Select(x => new DailySalesRevenueRowDto(x.Ngay, x.SoGiaoDichBan, x.DoanhThuBan, 0m))
                 .ToListAsync(cancellationToken);
         }
