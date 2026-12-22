@@ -13,9 +13,10 @@
 <div class="page-header">
     <div>
         <h1>Danh sách nhân viên</h1>
-        <p class="page-subtitle">Tra cứu tài khoản, vai trò và tình trạng nhân viên.</p>
+        <p class="page-subtitle">Quản lý tài khoản nhân viên; ngừng sử dụng thay cho xóa để giữ lịch sử chứng từ.</p>
     </div>
     <div class="header-actions-group">
+        <a class="btn btn-primary" asp-controller="AccountAdmin" asp-action="Create">Thêm nhân viên</a>
         <a class="btn btn-outline" asp-controller="Account" asp-action="Index">Quay lại tài khoản</a>
     </div>
 </div>
@@ -38,6 +39,7 @@
                         <th scope="col">Vai trò</th>
                         <th scope="col">Tình trạng</th>
                         <th scope="col">Quyền chuyển ngược trạng thái dịch vụ</th>
+                        <th scope="col">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,6 +52,16 @@
                             <td>@RoleDisplay(employee.VaiTro)</td>
                             <td><span class="badge @(employee.TinhTrang == "Đang làm việc" ? "badge-success" : "badge-muted")">@employee.TinhTrang</span></td>
                             <td>@(employee.CoQuyenChuyenNguoc ? "Có" : "Không")</td>
+                            <td>
+                                @if (employee.VaiTro is "NhanVienKho" or "NhanVienBanHang")
+                                {
+                                    <a class="btn btn-outline btn-sm" asp-controller="AccountAdmin" asp-action="Edit" asp-route-id="@employee.MaNV">Sửa / tình trạng</a>
+                                }
+                                else
+                                {
+                                    <span class="muted">Tài khoản quản lý</span>
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

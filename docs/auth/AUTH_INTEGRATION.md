@@ -3,7 +3,7 @@
 ## Phạm vi bản tích hợp
 
 - Dùng `ApplicationDbContext` và bảng `NGUOIDUNG` hiện có; không thêm bảng hoặc migration.
-- Đăng nhập, đăng xuất, đổi mật khẩu; quản lý xem danh sách tài khoản. Chưa có màn hình thêm/sửa nhân sự.
+- Đăng nhập, đăng xuất, đổi mật khẩu; quản lý xem danh sách, tạo và sửa tài khoản nhân viên, đặt lại mật khẩu, ngừng sử dụng/kích hoạt lại. Xem [quản lý tài khoản](ACCOUNT_ADMINISTRATION.md).
 - Ba vai trò: `QuanLy`, `NhanVienBanHang`, `NhanVienKho`. Giữ nguyên quyền nghiệp vụ trong các Service đã tích hợp.
 - Giao diện Account và CSS kế thừa nhánh Gia Bảo tại commit `05362c76985ad6e6c4c9a3edf41a197cfbe24edd`. Khung Backend lấy từ `develop` tại `f1d6722effa2abcaca55d3c6a9ac20a9b099a847`.
 - Trang chính chuyển tới `/Account/Index` sau đăng nhập. Các màn hình mua/bán/dịch vụ/kiểm kê của nhánh giao diện sẽ được nối tiếp theo. Không dùng `InMemoryPreviewStore` trong phiên đăng nhập thật.

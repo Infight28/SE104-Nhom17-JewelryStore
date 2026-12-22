@@ -13,7 +13,9 @@ Source JS `ROLE_LABELS`, `PERM_DEFS`, `defaultPermsForRole()` và `can()` cho th
 | Lập (tổng hợp) báo cáo tồn kho theo tháng | Không | Không | Có |
 | Xem báo cáo tồn kho theo tháng | Có | Không | Có |
 | Báo cáo doanh thu, báo cáo mua / chốt, khóa kỳ | Có | Không | Không |
-| Quy định và tài khoản | Có | Không | Không |
+| Quy định hệ thống | Có | Không | Không |
+| Xem, thêm, sửa, ngừng sử dụng/kích hoạt lại tài khoản nhân viên | Có | Không | Không |
+| Đổi mật khẩu cá nhân | Có | Có | Có |
 
 Đây là **bộ quyền mặc định** khi tạo tài khoản demo. Prototype có chức năng cấp/thu hồi một số quyền. Quy tắc cứng: `manager` không được lập/sửa phiếu; khi xây dựng Backend cần thiết kế policy rõ, đồng thời xác minh với BM/QĐ và thầy cô trước khi khóa thiết kế.
 
@@ -25,3 +27,7 @@ Backend phải kiểm tra trong Controller/Service; không dựa vào menu đã 
 ## Tích hợp Backend mua/bán theo V6
 
 Tên vai trò lưu trong Database/claim: `QuanLy`, `NhanVienBanHang`, `NhanVienKho`. API kiểm tra cả tình trạng tài khoản trong `NGUOIDUNG`; vai trò không nhận ra không được mặc định thành nhân viên bán hàng. Phiếu bán không cần duyệt theo V6; mọi phiếu mua đều cần quản lý duyệt hoặc từ chối, không áp dụng ngưỡng số lượng. Chức năng cấp quyền tùy chỉnh trong Prototype chưa được coi là policy Backend đã hoàn thành.
+
+## Quản lý tài khoản nhân viên
+
+Quản lý tạo và cập nhật hai vai trò nhân viên (bán hàng/kho); tài khoản quản lý không được thêm/sửa/vô hiệu hóa qua màn hình nhân viên. Tài khoản quản lý đầu tiên do người triển khai khởi tạo một lần. MaNV cố định; nghỉ việc giữ nguyên bản ghi và chứng từ. Không cấp/thu hồi `CoQuyenChuyenNguoc` trong màn hình này; mặc định tài khoản mới là không có quyền. Xem [quy trình quản lý tài khoản](../auth/ACCOUNT_ADMINISTRATION.md).
