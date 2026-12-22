@@ -1,0 +1,83 @@
+@model ServiceVoucherEditorPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Lập phiếu dịch vụ";
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    var ratioLabel = Model.MinimumRatio.HasValue ? (Model.MinimumRatio.Value * 100m).ToString("0.##", vi) + "%" : "Chưa có cấu hình";
+}
+<div class="page-header"><div><h1>Lập phiếu dịch vụ</h1><p class="page-subtitle">Lưu trực tiếp, không cần duyệt. Tỷ lệ trả trước tối thiểu đang áp dụng: <strong>@ratioLabel</strong>.</p></div><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div>
+<form id="service-voucher-form" asp-action="Create" method="post" data-ratio="@(Model.MinimumRatio?.ToString(CultureInfo.InvariantCulture) ?? "")">
+    @Html.AntiForgeryToken()
+    <section class="card">
+        <h2 class="card-title">Thông tin phiếu</h2>
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        <input type="hidden" name="Input.InitialPaymentCode" value="@Model.Input.InitialPaymentCode" />
+        <div class="form-grid">
+            <div class="form-group"><label for="service-code">Số phiếu dịch vụ</label><input id="service-code" name="Input.VoucherCode" value="@Model.Input.VoucherCode" readonly /></div>
+            <div class="form-group"><label for="voucher-date">Ngày lập phiếu</label><input id="voucher-date" type="date" name="Input.VoucherDate" value="@Model.Input.VoucherDate" readonly /></div>
+            <div class="form-group"><label for="customer-name">Khách hàng <span class="req">*</span></label><input id="customer-name" name="Input.CustomerName" maxlength="100" value="@Model.Input.CustomerName" required /></div>
+            <div class="form-group"><label for="customer-phone">Số điện thoại <span class="req">*</span></label><input id="customer-phone" name="Input.CustomerPhone" type="tel" maxlength="20" value="@Model.Input.CustomerPhone" pattern="[0-9+ .\(\)\-]+" placeholder="0901234567" required /></div>
+            <div class="form-group"><label for="prepay-method">Phương thức thu trả trước <span class="req">*</span></label><select id="prepay-method" name="Input.PaymentMethod" required><option value="Tiền mặt" selected="@(Model.Input.PaymentMethod == "Tiền mặt")">Tiền mặt</option><option value="Chuyển khoản" selected="@(Model.Input.PaymentMethod == "Chuyển khoản")">Chuyển khoản</option></select></div>
+        </div>
+        <p class="muted">Nếu tỷ lệ và số tiền hợp lệ cho phép trả trước bằng 0, hệ thống không tạo chứng từ thu ban đầu.</p>
+    </section>
+    <section class="card">
+        <div class="page-header"><h2 class="card-title">Chi tiết dịch vụ <span class="req">*</span></h2><button id="add-service-line" type="button" class="btn btn-outline btn-sm">+ Thêm hạng mục</button></div>
+        <p class="muted">Mỗi dòng nhận giữ đồ tương ứng một món đồ và một loại dịch vụ, số lượng bằng 1. Ghi đủ mô tả món đồ và tình trạng tiếp nhận, hoặc để trống cả hai nếu không nhận giữ đồ.</p>
+        <div id="service-lines">
+        @for (var i = 0; i < Model.Input.Lines.Count; i++)
+        {
+            var l = Model.Input.Lines[i];
+            <fieldset data-service-line class="card" style="margin:0 0 14px;padding:14px;min-width:0;">
+                <legend><strong data-line-title>Hạng mục @(i+1)</strong></legend>
+                <div class="form-grid">
+<label class="form-group"><span>Loại dịch vụ <span class="req">*</span></span><select data-field="ServiceTypeId" name="Input.Lines[@i].ServiceTypeId" required><option value="">-- Chọn dịch vụ --</option>@foreach (var t in Model.Types) { <option value="@t.Id" selected="@(t.Id == l.ServiceTypeId)" data-price="@t.BasicPrice.ToString(CultureInfo.InvariantCulture)">@t.Id — @t.Name @(!t.IsActive ? "(Ngừng hoạt động)" : "")</option> }</select></label>
+<div class="form-group"><span>Đơn giá cơ bản (đ)</span><strong data-display="base">—</strong></div>
+<label class="form-group"><span>Chi phí riêng (đ) <span class="req">*</span></span><input data-field="ExtraCost" name="Input.Lines[@i].ExtraCost" value="@l.ExtraCost" type="text" inputmode="decimal" maxlength="32" required /></label>
+<div class="form-group"><span>Đơn giá được tính (đ)</span><strong data-display="unit">—</strong></div>
+<label class="form-group"><span>Số lượng <span class="req">*</span></span><input data-field="Quantity" name="Input.Lines[@i].Quantity" value="@l.Quantity" type="text" inputmode="numeric" maxlength="10" required /></label>
+<div class="form-group"><span>Thành tiền (đ)</span><strong data-display="total">—</strong></div>
+<label class="form-group"><span>Trả trước (đ) <span class="req">*</span></span><input data-field="PrepaidAmount" name="Input.Lines[@i].PrepaidAmount" value="@l.PrepaidAmount" type="text" inputmode="decimal" maxlength="32" required /></label>
+<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
+<label class="form-group"><span>Ngày giao dự kiến <span class="req">*</span></span><input data-field="DeliveryDate" name="Input.Lines[@i].DeliveryDate" value="@l.DeliveryDate" type="date" min="@Model.Today" required /></label>
+<label class="form-group"><span>Mô tả món đồ (khi nhận giữ)</span><textarea data-field="ItemDescription" name="Input.Lines[@i].ItemDescription" maxlength="500" rows="2">@l.ItemDescription</textarea></label>
+<label class="form-group"><span>Tình trạng lúc tiếp nhận (khi nhận giữ)</span><textarea data-field="IntakeCondition" name="Input.Lines[@i].IntakeCondition" maxlength="500" rows="2">@l.IntakeCondition</textarea></label>
+<label class="form-group"><span>Ghi chú xử lý</span><textarea data-field="Note" name="Input.Lines[@i].Note" maxlength="500" rows="2">@l.Note</textarea></label>
+                </div>
+                <p class="muted" data-line-message aria-live="polite"></p>
+                <div class="form-actions"><button class="btn btn-outline btn-sm" type="button" data-remove-service-line>Xóa dòng</button></div>
+            </fieldset>
+        }
+        </div>
+        <div class="form-grid">
+            <div class="form-group"><strong>Tổng tiền dự kiến</strong><span id="service-total">—</span></div>
+            <div class="form-group"><strong>Tổng trả trước</strong><span id="service-prepaid">—</span></div>
+            <div class="form-group"><strong>Tổng còn lại ban đầu</strong><span id="service-remaining">—</span></div>
+        </div>
+        <p class="muted">Số lượng là số nguyên dương. Tiền có tối đa hai chữ số thập phân, không nhập dấu tách hàng nghìn. Hệ thống kiểm tra lại đơn giá và tỷ lệ trả trước tại thời điểm lưu.</p>
+        <p id="service-form-message" aria-live="polite" class="muted"></p>
+        <div class="form-actions"><a class="btn btn-outline" asp-action="Index">Đóng</a><button type="submit" class="btn btn-primary" disabled="@(!Model.CanSave)">Lưu phiếu dịch vụ</button></div>
+    </section>
+</form>
+<template id="service-line-template">
+            <fieldset data-service-line class="card" style="margin:0 0 14px;padding:14px;min-width:0;">
+                <legend><strong data-line-title>Hạng mục mới</strong></legend>
+                <div class="form-grid">
+<label class="form-group"><span>Loại dịch vụ <span class="req">*</span></span><select data-field="ServiceTypeId" required><option value="">-- Chọn dịch vụ --</option>@foreach (var t in Model.Types.Where(x => x.IsActive)) { <option value="@t.Id" data-price="@t.BasicPrice.ToString(CultureInfo.InvariantCulture)">@t.Id — @t.Name</option> }</select></label>
+<div class="form-group"><span>Đơn giá cơ bản (đ)</span><strong data-display="base">—</strong></div>
+<label class="form-group"><span>Chi phí riêng (đ) <span class="req">*</span></span><input data-field="ExtraCost" value="0" type="text" inputmode="decimal" maxlength="32" required /></label>
+<div class="form-group"><span>Đơn giá được tính (đ)</span><strong data-display="unit">—</strong></div>
+<label class="form-group"><span>Số lượng <span class="req">*</span></span><input data-field="Quantity" value="1" type="text" inputmode="numeric" maxlength="10" required /></label>
+<div class="form-group"><span>Thành tiền (đ)</span><strong data-display="total">—</strong></div>
+<label class="form-group"><span>Trả trước (đ) <span class="req">*</span></span><input data-field="PrepaidAmount" value="0" type="text" inputmode="decimal" maxlength="32" required /></label>
+<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
+<label class="form-group"><span>Ngày giao dự kiến <span class="req">*</span></span><input data-field="DeliveryDate" value="@Model.Today" type="date" min="@Model.Today" required /></label>
+<label class="form-group"><span>Mô tả món đồ (khi nhận giữ)</span><textarea data-field="ItemDescription" maxlength="500" rows="2"></textarea></label>
+<label class="form-group"><span>Tình trạng lúc tiếp nhận (khi nhận giữ)</span><textarea data-field="IntakeCondition" maxlength="500" rows="2"></textarea></label>
+<label class="form-group"><span>Ghi chú xử lý</span><textarea data-field="Note" maxlength="500" rows="2"></textarea></label>
+                </div>
+                <p class="muted" data-line-message aria-live="polite"></p>
+                <div class="form-actions"><button class="btn btn-outline btn-sm" type="button" data-remove-service-line>Xóa dòng</button></div>
+            </fieldset>
+</template>
+@section Scripts { <script src="~/js/service-pages.js" asp-append-version="true" defer></script> }

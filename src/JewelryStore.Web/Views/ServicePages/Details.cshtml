@@ -1,0 +1,84 @@
+@model ServiceVoucherDetailPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Chi tiết phiếu dịch vụ";
+    var o = Model.Order;
+    var vi = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("N2", vi) + " đ";
+    string DateTimeLabel(DateTime value) => value.ToString("dd/MM/yyyy HH:mm:ss");
+}
+<div class="page-header"><div><h1>Phiếu dịch vụ @o.VoucherId</h1><p class="page-subtitle">Lập ngày @DateTimeLabel(o.CreatedAt) • Người lập: @o.CreatorName (@o.CreatorId)</p></div><div class="header-actions-group no-print"><a class="btn btn-outline" asp-action="Index">Danh sách</a><a class="btn btn-outline" asp-action="StatusBoard">Tình trạng dịch vụ</a><button class="btn btn-outline" type="button" onclick="window.print()">In phiếu</button></div></div>
+<div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+<section class="card">
+    <h2 class="card-title">Thông tin tiếp nhận <span class="badge @(o.ProgressStatus == "Hoàn thành" ? "badge-success" : "badge-muted")">@o.ProgressStatus</span></h2>
+    <div class="form-grid"><div class="form-group"><strong>Khách hàng</strong><span>@o.CustomerName</span></div><div class="form-group"><strong>Số điện thoại</strong><span>@o.CustomerPhone</span></div><div class="form-group"><strong>Tỷ lệ trả trước đã áp dụng</strong><span>@((o.AppliedPrepayRatio*100m).ToString("0.##",vi))%</span></div><div class="form-group"><strong>Tổng tiền</strong><span>@Money(o.TotalAmount)</span></div><div class="form-group"><strong>Trả trước ban đầu</strong><span>@Money(o.TotalPrepaid)</span></div><div class="form-group"><strong>Thực thu lũy kế</strong><span>@Money(o.TotalCollected)</span></div><div class="form-group"><strong>Còn phải thu</strong><span>@Money(o.TotalRemaining)</span></div></div>
+    <p class="muted">Tình trạng giao nhận và thanh toán được theo dõi riêng. Hoàn thành nghĩa là tất cả hạng mục đã giao, không đồng nghĩa đã thu đủ tiền.</p>
+</section>
+<section class="card">
+    <h2 class="card-title">Chi tiết hạng mục</h2>
+    @foreach (var l in o.Lines)
+    {
+        <section class="card" style="margin:0 0 14px;padding:14px;">
+            <h3>Hạng mục @l.LineNumber — @l.ServiceTypeName <span class="badge @(l.LineStatus == "Đã giao" ? "badge-success" : "badge-muted")">@l.LineStatus</span></h3>
+            <div class="form-grid">
+                <div class="form-group"><strong>Đơn giá dịch vụ</strong><span>@Money(l.BaseUnitPrice)</span></div><div class="form-group"><strong>Chi phí riêng</strong><span>@Money(l.ExtraCost)</span></div><div class="form-group"><strong>Đơn giá được tính</strong><span>@Money(l.CalculatedUnitPrice)</span></div><div class="form-group"><strong>Số lượng</strong><span>@l.Quantity</span></div><div class="form-group"><strong>Thành tiền</strong><span>@Money(l.LineTotal)</span></div><div class="form-group"><strong>Trả trước ban đầu</strong><span>@Money(l.PrepaidAmount)</span></div><div class="form-group"><strong>Còn lại lúc lập phiếu</strong><span>@Money(l.InitialRemainingAmount)</span></div><div class="form-group"><strong>Ngày giao dự kiến</strong><span>@l.DeliveryDate.ToString("dd/MM/yyyy")</span></div><div class="form-group"><strong>Mô tả món đồ</strong><span>@(l.ItemDescription ?? "Không nhận giữ đồ")</span></div><div class="form-group"><strong>Tình trạng tiếp nhận</strong><span>@(l.IntakeCondition ?? "—")</span></div><div class="form-group"><strong>Ghi chú hiện tại</strong><span>@(l.Note ?? "—")</span></div>
+            </div>
+            @if (Model.CanDeliver && l.LineStatus == "Chưa giao")
+            {
+                <form asp-action="Deliver" asp-route-code="@o.VoucherId" asp-route-lineId="@l.LineId" method="post" class="no-print" style="margin-top:12px;">
+                    @Html.AntiForgeryToken()
+                    <label class="form-group"><span>Ghi chú khi giao (tùy chọn)</span><textarea name="note" maxlength="500" rows="2"></textarea></label>
+                    <button class="btn btn-primary btn-sm" type="submit">Xác nhận Đã giao</button>
+                </form>
+            }
+            @if (Model.CanRevert && l.LineStatus == "Đã giao")
+            {
+                <form asp-action="Revert" asp-route-code="@o.VoucherId" asp-route-lineId="@l.LineId" method="post" class="no-print" style="margin-top:12px;">
+                    @Html.AntiForgeryToken()
+                    <label class="form-group"><span>Lý do chuyển ngược <span class="req">*</span></span><textarea name="reason" maxlength="500" rows="2" required></textarea></label>
+                    <label class="form-group"><span>Ghi chú (tùy chọn)</span><textarea name="note" maxlength="500" rows="2"></textarea></label>
+                    <button class="btn btn-outline btn-sm" type="submit">Chuyển về Chưa giao</button>
+                </form>
+            }
+            <h4>Lịch sử thay đổi tình trạng</h4>
+            @if (l.History.Count == 0) { <p class="muted">Chưa phát sinh thay đổi tình trạng.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table"><thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Trạng thái cũ</th><th>Trạng thái mới</th><th>Lý do</th></tr></thead><tbody>
+                @foreach (var h in l.History)
+                { <tr><td>@DateTimeLabel(h.ChangedAt)</td><td>@h.EmployeeId</td><td>@h.OldStatus</td><td>@h.NewStatus</td><td>@(h.Reason ?? "—")</td></tr> }
+                </tbody></table></div>
+            }
+        </section>
+    }
+</section>
+<section class="card">
+    <h2 class="card-title">Lịch sử thu tiền dịch vụ</h2>
+    <p class="muted">Các lần thu thêm được ghi nhận theo cả phiếu, không tự phân bổ sang từng hạng mục.</p>
+    @if (Model.Payments.Count == 0) { <p class="muted">Chưa có chứng từ thu tiền.</p> }
+    else
+    {
+        <div class="table-wrap"><table class="table"><thead><tr><th>Mã phiếu thu</th><th>Ngày thu</th><th>Loại thu</th><th>Hình thức</th><th class="text-right">Số tiền thu</th><th>Người thu</th><th>Ghi chú</th></tr></thead><tbody>
+        @foreach (var p in Model.Payments)
+        { <tr><td class="code-mono">@p.PaymentId</td><td>@DateTimeLabel(p.CollectedAt)</td><td>@p.PaymentKind</td><td>@p.PaymentMethod</td><td class="text-right">@Money(p.Amount)</td><td>@p.CollectorName (@p.CollectorId)</td><td>@p.Note</td></tr> }
+        </tbody></table></div>
+    }
+    @if (Model.CanCollect)
+    {
+        <form asp-action="Collect" asp-route-code="@o.VoucherId" method="post" class="no-print" style="margin-top:16px;">
+            @Html.AntiForgeryToken()
+            <h3>Thu phần còn lại</h3>
+            <div class="form-grid">
+                <div class="form-group"><label for="payment-code">Mã phiếu thu</label><input id="payment-code" name="Payment.PaymentCode" value="@Model.Payment.PaymentCode" readonly /></div>
+                <div class="form-group"><label for="payment-date">Ngày thu</label><input id="payment-date" name="Payment.PaymentDate" type="date" value="@Model.Payment.PaymentDate" readonly /></div>
+                <div class="form-group"><label for="payment-amount">Số tiền thu thêm (đ) <span class="req">*</span></label><input id="payment-amount" name="Payment.Amount" value="@Model.Payment.Amount" inputmode="decimal" maxlength="32" required /><span class="muted">Tối đa @Money(o.TotalRemaining)</span></div>
+                <div class="form-group"><label for="payment-method">Hình thức thanh toán <span class="req">*</span></label><select id="payment-method" name="Payment.PaymentMethod" required><option value="Tiền mặt" selected="@(Model.Payment.PaymentMethod == "Tiền mặt")">Tiền mặt</option><option value="Chuyển khoản" selected="@(Model.Payment.PaymentMethod == "Chuyển khoản")">Chuyển khoản</option></select></div>
+                <div class="form-group"><label for="payment-note">Ghi chú</label><textarea id="payment-note" name="Payment.Note" maxlength="255" rows="2">@Model.Payment.Note</textarea></div>
+            </div>
+            <p class="muted">Chỉ lưu khoản tiền thực tế đã nhận. Nếu có thông báo trùng mã phiếu thu, đối chiếu lịch sử trước khi mở lại biểu mẫu.</p>
+            <button class="btn btn-primary" type="submit">Ghi nhận thu tiền</button>
+        </form>
+    }
+    else if (o.TotalRemaining == 0m) { <p class="muted">Đã thu đủ tiền dịch vụ.</p> }
+    @if (!Model.PeriodOpen) { <p class="muted no-print">Kỳ hiện tại đã chốt hoặc khóa. Chỉ được tra cứu.</p> }
+</section>

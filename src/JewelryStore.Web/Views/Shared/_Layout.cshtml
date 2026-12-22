@@ -78,6 +78,7 @@ else
                     <a class="studio-navlink @(isStockLookup ? "is-active" : "")" asp-controller="CatalogPages" asp-action="StockLookup" aria-current="@(isStockLookup ? "page" : null)">Tra cứu tồn kho</a>
                     <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases">Phiếu mua</a>
                     <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="sales">Phiếu bán</a>
+                    <a class="studio-navlink @(currentController == "ServicePages" ? "is-active" : "")" asp-controller="ServicePages" asp-action="Index">Phiếu dịch vụ</a>
                     @if (User.IsInRole("QuanLy"))
                     {
                         <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases" asp-route-status="Chờ duyệt">Duyệt phiếu mua</a>
