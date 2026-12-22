@@ -1,0 +1,71 @@
+@model VoucherEditorPage
+@using System.Globalization
+@{
+    var title = Model.IsPurchase ? (Model.IsEdit ? "Sửa phiếu mua hàng" : "Lập phiếu mua hàng") : "Lập phiếu bán hàng";
+    var action = Model.IsEdit ? "Edit" : "Create";
+    ViewData["Title"] = title;
+    var code = Model.Input.VoucherCode;
+}
+<div class="page-header"><div><h1>@title</h1><p class="page-subtitle">@(Model.IsPurchase ? "Phiếu được ghi nhận ở trạng thái Chờ duyệt; quản lý duyệt thì tồn kho mới tăng." : "Phiếu bán có hiệu lực khi lưu và thanh toán đủ; không cần duyệt.")</p></div><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Quay lại danh sách</a></div>
+<form id="voucher-form" method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-code="@(Model.IsEdit ? code : null)" data-purchase="@(Model.IsPurchase ? "true" : "false")">
+    @Html.AntiForgeryToken()
+    <section class="card">
+        <h2 class="card-title">Thông tin phiếu</h2>
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        <div class="form-grid">
+            <div class="form-group"><label for="voucher-code">Số phiếu</label><input id="voucher-code" name="Input.VoucherCode" value="@code" readonly /></div>
+            <div class="form-group"><label for="receipt-date">Ngày lập</label><input id="receipt-date" name="Input.ReceiptDate" type="date" value="@Model.Input.ReceiptDate" readonly /></div>
+            @if (Model.IsPurchase)
+            {
+                <div class="form-group"><label for="supplier-id">Nhà cung cấp <span class="req">*</span></label><select id="supplier-id" name="Input.SupplierId" required><option value="">-- Chọn nhà cung cấp --</option>@foreach (var s in Model.Suppliers) { <option value="@s.Id" selected="@(s.Id == Model.Input.SupplierId)">@s.Code — @s.Name @(!s.IsActive ? "(Ngừng hợp tác)" : "")</option> }</select></div>
+            }
+            else
+            {
+                <div class="form-group"><label for="customer-name">Tên khách hàng</label><input id="customer-name" name="Input.CustomerName" maxlength="100" value="@Model.Input.CustomerName" placeholder="Có thể để trống nếu khách lẻ" /></div>
+                <div class="form-group"><label for="payment-method">Phương thức thanh toán <span class="req">*</span></label><select id="payment-method" name="Input.PaymentMethod" required><option value="Cash" selected="@(Model.Input.PaymentMethod == "Cash")">Tiền mặt</option><option value="BankTransfer" selected="@(Model.Input.PaymentMethod == "BankTransfer")">Chuyển khoản</option></select></div>
+            }
+        </div>
+    </section>
+    <section class="card">
+        <div class="page-header"><h2 class="card-title">Chi tiết sản phẩm <span class="req">*</span></h2><button id="add-voucher-line" class="btn btn-outline btn-sm" type="button">+ Thêm dòng sản phẩm</button></div>
+        <div class="table-wrap"><table class="table">
+            <thead><tr><th>Sản phẩm <span class="req">*</span></th><th>Loại sản phẩm</th><th>ĐVT</th>@if (!Model.IsPurchase) { <th>Tồn hiện tại</th> }<th>Số lượng <span class="req">*</span></th><th>Đơn giá (đ) @if (Model.IsPurchase) { <span class="req">*</span> }</th><th>Thành tiền (đ)</th><th>Thao tác</th></tr></thead>
+            <tbody id="voucher-lines">
+            @for (var i = 0; i < Model.Input.Lines.Count; i++)
+            {
+                var l = Model.Input.Lines[i];
+                <tr data-voucher-line>
+                    <td><select name="Input.Lines[@i].ProductId" data-field="ProductId" aria-label="Sản phẩm dòng @(i + 1)" required><option value="">-- Chọn sản phẩm --</option>@foreach (var p in Model.Products) { <option value="@p.Id" selected="@(p.Id == l.ProductId)" data-type="@p.ProductTypeName" data-unit="@p.UnitName" data-stock="@p.CurrentStock.ToString(CultureInfo.InvariantCulture)" data-price="@p.SellingPrice.ToString(CultureInfo.InvariantCulture)" data-decimal="@(p.AllowDecimal ? "true" : "false")">@p.Code — @p.Name @(!p.IsActive ? "(Ngừng kinh doanh)" : "")</option> }</select></td>
+                    <td data-display="type">—</td><td data-display="unit">—</td>@if (!Model.IsPurchase) { <td data-display="stock">—</td> }
+                    <td><input name="Input.Lines[@i].Quantity" data-field="Quantity" type="text" inputmode="decimal" maxlength="32" value="@l.Quantity" aria-label="Số lượng dòng @(i + 1)" required /></td>
+                    @if (Model.IsPurchase) { <td><input name="Input.Lines[@i].UnitPrice" data-field="UnitPrice" type="text" inputmode="decimal" maxlength="32" value="@l.UnitPrice" aria-label="Đơn giá mua dòng @(i + 1)" required /></td> }
+                    else { <td data-display="price">—</td> }
+                    <td data-display="total">—</td><td><button class="btn btn-outline btn-sm" type="button" data-remove-line>Xóa dòng</button></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <p class="muted">Số lượng theo ĐVT: chiếc không nhận số lẻ, đơn vị cho phép số lẻ tối đa 3 chữ số thập phân. Tiền tối đa 2 chữ số thập phân. Không nhập dấu phân cách hàng nghìn.</p>
+        <p><strong>Tổng tiền dự kiến: <span id="voucher-total">—</span> đ</strong></p>
+        @if (!Model.IsPurchase)
+        {
+            <div class="form-grid">
+                <div class="form-group"><label for="received-amount">Số tiền nhận (đ) <span class="req">*</span></label><input id="received-amount" name="Input.ReceivedAmount" type="text" inputmode="decimal" maxlength="32" value="@Model.Input.ReceivedAmount" required /><button class="btn btn-outline btn-sm" type="button" id="fill-total">Nhận đúng tổng tiền</button></div>
+                <div class="form-group"><label>Tiền thừa dự kiến</label><p><strong id="voucher-change">—</strong> đ</p></div>
+            </div>
+            <p class="muted">Giá và tồn hiện tại sẽ được Backend kiểm tra lại khi lưu. Tiền mặt phải nhận đủ; chuyển khoản phải đúng tổng tiền.</p>
+        }
+        <p id="voucher-preview-message" class="muted" aria-live="polite"></p>
+        <div class="form-actions"><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Đóng</a><button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Lưu cập nhật" : Model.IsPurchase ? "Lưu & gửi duyệt" : "Lưu phiếu bán")</button></div>
+    </section>
+</form>
+<template id="voucher-line-template">
+    <tr data-voucher-line>
+        <td><select data-field="ProductId" required aria-label="Sản phẩm"><option value="">-- Chọn sản phẩm --</option>@foreach (var p in Model.Products.Where(p => p.IsActive)) { <option value="@p.Id" data-type="@p.ProductTypeName" data-unit="@p.UnitName" data-stock="@p.CurrentStock.ToString(CultureInfo.InvariantCulture)" data-price="@p.SellingPrice.ToString(CultureInfo.InvariantCulture)" data-decimal="@(p.AllowDecimal ? "true" : "false")">@p.Code — @p.Name</option> }</select></td>
+        <td data-display="type">—</td><td data-display="unit">—</td>@if (!Model.IsPurchase) { <td data-display="stock">—</td> }
+        <td><input data-field="Quantity" type="text" inputmode="decimal" maxlength="32" value="1" required aria-label="Số lượng" /></td>
+        @if (Model.IsPurchase) { <td><input data-field="UnitPrice" type="text" inputmode="decimal" maxlength="32" required aria-label="Đơn giá mua" /></td> } else { <td data-display="price">—</td> }
+        <td data-display="total">—</td><td><button class="btn btn-outline btn-sm" type="button" data-remove-line>Xóa dòng</button></td>
+    </tr>
+</template>
+@section Scripts { <script src="~/js/voucher-pages.js" asp-append-version="true" defer></script> }
