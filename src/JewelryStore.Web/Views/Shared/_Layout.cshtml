@@ -18,10 +18,19 @@
         ? $"{nameParts[0][0]}{nameParts[^1][0]}".ToUpperInvariant()
         : nameParts.Length == 1 ? nameParts[0][..Math.Min(2, nameParts[0].Length)].ToUpperInvariant() : "NV";
     var isAccountHome = currentController == "Account" && currentAction == "Index";
-    var isUserList = currentController == "Account" && currentAction == "Users";
+    var isManager = User.IsInRole("QuanLy");
+    var isSales = User.IsInRole("NhanVienBanHang");
+    var isWarehouse = User.IsInRole("NhanVienKho");
+    var isCreate = currentAction == "Create" || currentAction == "Edit";
+    var isTransaction = currentController is "VoucherPages" or "ServicePages" or "StocktakePages";
+    var query = ViewContext.HttpContext.Request.Query;
+    var isApproval = isManager && currentAction == "Index" &&
+        ((currentController == "VoucherPages" && query["status"].ToString() == "Chờ duyệt") ||
+        (currentController == "StocktakePages" && query["confirmationStatus"].ToString() == "Chờ xác nhận"));
+    var isReports = currentController == "InventoryReports" || (currentController == "ReportPages" && (currentAction is "Revenue" or "Period"));
+    var isSystem = currentController == "AccountAdmin" || (currentController == "Account" && currentAction == "Users") || (currentController == "ReportPages" && currentAction == "Settings");
     var isCatalog = currentController == "CatalogPages" && currentAction != "StockLookup";
     var isStockLookup = currentController == "CatalogPages" && currentAction == "StockLookup";
-    var isInventoryReport = currentController == "InventoryReports" && currentAction == "Index";
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -34,6 +43,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@@0,500;0,600;0,700;1,500&family=Montserrat:wght@@400;500;600;700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ui-shell.css" asp-append-version="true" />
     @await RenderSectionAsync("Styles", required: false)
 </head>
 <body>
@@ -52,45 +62,99 @@ else
                         <span class="brand-seal">17</span>
                         <span>
                             <b>@storeName</b>
-                            <small>Hệ thống quản lý nội bộ</small>
+                            <small>Quản lý cửa hàng vàng bạc đá quý</small>
                         </span>
                     </a>
-                    <div class="studio-account">
-                        <div class="studio-avatar" aria-hidden="true">@avatarLetters</div>
-                        <div class="studio-user-meta">
-                            <strong>@fullName</strong>
-                            <span>@roleDisplay • @employeeId</span>
+                    <details class="nav-dropdown account-dropdown" data-shell-dropdown>
+                        <summary aria-label="Mở menu tài khoản" class="account-summary">
+                            <span class="studio-avatar" aria-hidden="true">@avatarLetters</span>
+                            <span class="studio-user-meta"><strong>@fullName</strong><span>@roleDisplay • @employeeId</span></span>
+                            <span class="menu-chevron" aria-hidden="true">▾</span>
+                        </summary>
+                        <div class="nav-popover account-popover">
+                            <a asp-controller="Account" asp-action="Profile">Tài khoản của bạn</a>
+                            <a asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="account-inline-form">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="account-logout">Đăng xuất</button>
+                            </form>
                         </div>
-                        <a class="btn btn-ghost-light btn-sm" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
-                        <form asp-controller="Account" asp-action="Logout" method="post" class="account-inline-form">
-                            @Html.AntiForgeryToken()
-                            <button type="submit" class="btn btn-ghost-light btn-sm">Đăng xuất</button>
-                        </form>
-                    </div>
+                    </details>
                 </div>
-                <nav class="studio-nav" aria-label="Điều hướng chính">
-                    <a class="studio-navlink @(isAccountHome ? "is-active" : "")" asp-controller="Account" asp-action="Index" aria-current="@(isAccountHome ? "page" : null)">Tài khoản của bạn</a>
-                    @if (User.IsInRole("QuanLy"))
+                <nav class="studio-nav grouped-nav" aria-label="Điều hướng chính">
+                    <a class="studio-navlink @(isAccountHome ? "is-active" : "")" asp-controller="Account" asp-action="Index" aria-current="@(isAccountHome ? "page" : null)">Tổng quan</a>
+                    @if (isSales || isWarehouse)
                     {
-                        <a class="studio-navlink @(isUserList ? "is-active" : "")" asp-controller="Account" asp-action="Users" aria-current="@(isUserList ? "page" : null)">Danh sách nhân viên</a>
+                        <details class="nav-dropdown @(isTransaction && isCreate ? "is-active" : "")" data-shell-dropdown>
+                            <summary>Lập chứng từ <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                            <div class="nav-popover">
+                                @if (isSales)
+                                {
+                                    <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales">Lập phiếu bán</a>
+                                    <a asp-controller="ServicePages" asp-action="Create">Lập phiếu dịch vụ</a>
+                                }
+                                @if (isWarehouse)
+                                {
+                                    <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases">Lập phiếu mua</a>
+                                    <a asp-controller="StocktakePages" asp-action="Create">Lập phiếu kiểm kê</a>
+                                }
+                            </div>
+                        </details>
                     }
-                    <a class="studio-navlink @(isCatalog ? "is-active" : "")" asp-controller="CatalogPages" asp-action="Index" asp-route-kind="products" aria-current="@(isCatalog ? "page" : null)">@(User.IsInRole("QuanLy") ? "Danh mục" : "Xem danh mục")</a>
-                    <a class="studio-navlink @(isStockLookup ? "is-active" : "")" asp-controller="CatalogPages" asp-action="StockLookup" aria-current="@(isStockLookup ? "page" : null)">Tra cứu tồn kho</a>
-                    <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases">Phiếu mua</a>
-                    <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="sales">Phiếu bán</a>
-                    <a class="studio-navlink @(currentController == "ServicePages" ? "is-active" : "")" asp-controller="ServicePages" asp-action="Index">Phiếu dịch vụ</a>
-                    <a class="studio-navlink @(currentController == "StocktakePages" ? "is-active" : "")" asp-controller="StocktakePages" asp-action="Index">Phiếu kiểm kê</a>
-                    @if (User.IsInRole("QuanLy"))
+                    @if (isManager)
                     {
-                        <a class="studio-navlink" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases" asp-route-status="Chờ duyệt">Duyệt phiếu mua</a>
-                        <a class="studio-navlink" asp-controller="StocktakePages" asp-action="Index" asp-route-confirmationStatus="Chờ xác nhận">Xác nhận kiểm kê</a>
-                        <a class="studio-navlink @(currentController == "ReportPages" && currentAction == "Revenue" ? "is-active" : "")" asp-controller="ReportPages" asp-action="Revenue">Báo cáo doanh thu</a>
-                        <a class="studio-navlink @(currentController == "ReportPages" && currentAction == "Period" ? "is-active" : "")" asp-controller="ReportPages" asp-action="Period">Kỳ kế toán</a>
-                        <a class="studio-navlink @(currentController == "ReportPages" && currentAction == "Settings" ? "is-active" : "")" asp-controller="ReportPages" asp-action="Settings">Thay đổi quy định</a>
+                        <details class="nav-dropdown @(isApproval ? "is-active" : "")" data-shell-dropdown>
+                            <summary>Duyệt và xác nhận <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                            <div class="nav-popover">
+                                <a asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases" asp-route-status="Chờ duyệt">Duyệt phiếu mua</a>
+                                <a asp-controller="StocktakePages" asp-action="Index" asp-route-confirmationStatus="Chờ xác nhận">Xác nhận kiểm kê</a>
+                            </div>
+                        </details>
                     }
-                    @if (User.IsInRole("QuanLy") || User.IsInRole("NhanVienKho"))
+                    <details class="nav-dropdown @(isStockLookup || (isTransaction && !isCreate && !isApproval) ? "is-active" : "")" data-shell-dropdown>
+                        <summary>Tra cứu <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                        <div class="nav-popover">
+                            <a asp-controller="CatalogPages" asp-action="StockLookup">Tra cứu sản phẩm &amp; tồn kho</a>
+                            <a asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases">Danh sách phiếu mua</a>
+                            <a asp-controller="VoucherPages" asp-action="Index" asp-route-kind="sales">Danh sách phiếu bán</a>
+                            <a asp-controller="ServicePages" asp-action="Index">Danh sách phiếu dịch vụ</a>
+                            <a asp-controller="ServicePages" asp-action="StatusBoard">Tình trạng dịch vụ</a>
+                            <a asp-controller="StocktakePages" asp-action="Index">Danh sách phiếu kiểm kê</a>
+                        </div>
+                    </details>
+                    <details class="nav-dropdown @(isCatalog ? "is-active" : "")" data-shell-dropdown>
+                        <summary>@(isManager ? "Danh mục" : "Xem danh mục") <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                        <div class="nav-popover">
+                            <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="products">Sản phẩm</a>
+                            <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="types">Loại sản phẩm</a>
+                            <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="units">Đơn vị tính</a>
+                            <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="suppliers">Nhà cung cấp</a>
+                            <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="services">Danh mục dịch vụ</a>
+                        </div>
+                    </details>
+                    @if (isManager || isWarehouse)
                     {
-                        <a class="studio-navlink @(isInventoryReport ? "is-active" : "")" asp-controller="InventoryReports" asp-action="Index" aria-current="@(isInventoryReport ? "page" : null)">Báo cáo tồn kho</a>
+                        <details class="nav-dropdown @(isReports ? "is-active" : "")" data-shell-dropdown>
+                            <summary>Báo cáo <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                            <div class="nav-popover">
+                                <a asp-controller="InventoryReports" asp-action="Index">Báo cáo tồn kho</a>
+                                @if (isManager)
+                                {
+                                    <a asp-controller="ReportPages" asp-action="Revenue">Báo cáo doanh thu</a>
+                                    <a asp-controller="ReportPages" asp-action="Period">Chốt và khóa kỳ báo cáo</a>
+                                }
+                            </div>
+                        </details>
+                    }
+                    @if (isManager)
+                    {
+                        <details class="nav-dropdown @(isSystem ? "is-active" : "")" data-shell-dropdown>
+                            <summary>Hệ thống <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                            <div class="nav-popover">
+                                <a asp-controller="Account" asp-action="Users">Danh sách nhân viên</a>
+                                <a asp-controller="ReportPages" asp-action="Settings">Thay đổi quy định</a>
+                            </div>
+                        </details>
                     }
                 </nav>
             </header>
@@ -102,6 +166,7 @@ else
     </div>
 }
 <script src="~/js/account.js" asp-append-version="true" defer></script>
+<script src="~/js/ui-shell.js" asp-append-version="true" defer></script>
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

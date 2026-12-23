@@ -1,20 +1,20 @@
 @model PeriodPage
 @using System.Globalization
 @{
-    ViewData["Title"] = "Kỳ kế toán";
+    ViewData["Title"] = "Chốt và khóa kỳ báo cáo";
     var vn = CultureInfo.GetCultureInfo("vi-VN");
 }
-<div class="page-header"><div><h1>Kỳ kế toán</h1><p class="page-subtitle">Chốt và khóa số liệu tồn kho, doanh thu theo tháng. Chỉ quản lý được thực hiện.</p></div></div>
+<div class="page-header"><div><h1>Chốt và khóa kỳ báo cáo</h1><p class="page-subtitle">Chốt số liệu tồn kho và doanh thu theo cùng một kỳ tháng.</p></div></div>
 <section class="card">
     <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
     <form asp-action="Period" method="get" class="filter-bar">
-        <div class="form-group"><label for="year-month">Tháng kế toán <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@Model.YearMonth" required /></div><button type="submit" class="btn btn-primary">Xem kỳ</button>
+        <div class="form-group"><label for="year-month">Tháng báo cáo <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@Model.YearMonth" required /></div><button type="submit" class="btn btn-primary">Xem kỳ</button>
     </form>
 </section>
 @if (Model.Period is { } p)
 {
     <section class="card">
-        <h2 class="card-title">Kỳ @Model.YearMonth <span class="badge @(p.Status == "Mở" ? "badge-warning" : "badge-success")">@p.Status</span></h2>
+        <h2 class="card-title">Kỳ @(p.Month.ToString("D2"))/@p.Year <span class="badge @(p.Status == "Mở" ? "badge-warning" : "badge-success")">@p.Status</span></h2>
         <div class="form-grid">
             <div><strong>Người chốt:</strong> @(p.ClosedBy ?? "—")</div><div><strong>Ngày chốt:</strong> @(p.ClosedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div>
             <div><strong>Ngày khóa:</strong> @(p.LockedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Ghi chú:</strong> @(p.Note ?? "—")</div>

@@ -1,40 +1,57 @@
+@model DashboardPageViewModel
 @{
-    ViewData["Title"] = "Tài khoản của bạn";
+    ViewData["Title"] = "Tổng quan";
+    var manager = User.IsInRole("QuanLy");
+    var sales = User.IsInRole("NhanVienBanHang");
+    var warehouse = User.IsInRole("NhanVienKho");
     var fullName = User.FindFirst(ClaimTypes.Name)?.Value ?? "";
-    var employeeId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
-    var roleDisplay = role switch
-    {
-        "QuanLy" => "Quản lý cửa hàng",
-        "NhanVienBanHang" => "Nhân viên bán hàng",
-        "NhanVienKho" => "Nhân viên kho",
-        _ => "Chưa xác định"
-    };
+    var month = Model.Today.ToString("MM/yyyy");
 }
-
-<div class="page-header">
-    <div>
-        <h1>Tài khoản của bạn</h1>
-        <p class="page-subtitle">Xin chào, @(fullName).</p>
-    </div>
+<div class="page-header dashboard-header">
+    <div><h1>@(manager ? "Tổng quan cửa hàng" : warehouse ? "Tổng quan kho hàng" : "Tổng quan bán hàng")</h1>
+        <p class="page-subtitle">Xin chào, @fullName. Tháng @month • @Model.Today.ToString("dd/MM/yyyy")</p></div>
+    @if (Model.PeriodStatus is not null)
+    {
+        <span class="badge @(Model.PeriodStatus == "Mở" ? "badge-warning" : "badge-success")">Kỳ kế toán: @Model.PeriodStatus</span>
+    }
 </div>
-
-<section class="card account-card" aria-labelledby="account-info-heading">
-    <h2 id="account-info-heading" class="card-title"><span class="card-title-left">Thông tin nhân viên</span></h2>
-    <dl class="account-details">
-        <div><dt>Họ và tên</dt><dd>@fullName</dd></div>
-        <div><dt>Mã nhân viên</dt><dd class="code-mono">@employeeId</dd></div>
-        <div><dt>Vai trò</dt><dd><span class="badge badge-gold">@roleDisplay</span></dd></div>
-    </dl>
-    <div class="form-actions">
-        @if (User.IsInRole("QuanLy"))
+<div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+@if (Model.Metrics.Count > 0)
+{
+    <section class="dashboard-metrics" aria-label="Số liệu tổng quan">
+        @foreach (var metric in Model.Metrics)
         {
-            <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Xem danh sách nhân viên</a>
+            <article class="card dashboard-metric" data-dashboard-metric="@metric.Key">
+                <h2 class="kpi-label">@metric.Label</h2>
+                <p class="kpi-value" id="@($"metric-{metric.Key}")">@metric.Value</p>
+                <p class="kpi-hint">@metric.Note</p>
+            </article>
         }
-        <a class="btn btn-primary" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
-        <form asp-controller="Account" asp-action="Logout" method="post" class="account-inline-form">
-            @Html.AntiForgeryToken()
-            <button type="submit" class="btn btn-outline">Đăng xuất</button>
-        </form>
+    </section>
+}
+<section class="card dashboard-actions" aria-labelledby="dashboard-actions-title">
+    <h2 class="card-title" id="dashboard-actions-title">Thao tác nhanh</h2>
+    <div class="dashboard-links">
+        @if (manager)
+        {
+            <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Index" asp-route-kind="purchases" asp-route-status="Chờ duyệt"><strong>Duyệt phiếu mua</strong><span>Kiểm tra các phiếu mua đang chờ</span></a>
+            <a class="dashboard-link" asp-controller="StocktakePages" asp-action="Index" asp-route-confirmationStatus="Chờ xác nhận"><strong>Xác nhận kiểm kê</strong><span>Đối chiếu kết quả kiểm kê</span></a>
+            <a class="dashboard-link" asp-controller="ReportPages" asp-action="Revenue"><strong>Báo cáo doanh thu</strong><span>Doanh thu bán hàng và dịch vụ</span></a>
+            <a class="dashboard-link" asp-controller="InventoryReports" asp-action="Index"><strong>Xem báo cáo tồn kho</strong><span>Số liệu nhập, xuất và tồn</span></a>
+        }
+        @if (sales)
+        {
+            <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales"><strong>Lập phiếu bán</strong><span>Ghi nhận bán hàng</span></a>
+            <a class="dashboard-link" asp-controller="ServicePages" asp-action="Create"><strong>Lập phiếu dịch vụ</strong><span>Tiếp nhận yêu cầu dịch vụ</span></a>
+            <a class="dashboard-link" asp-controller="ServicePages" asp-action="StatusBoard" asp-route-lineStatus="Chưa giao"><strong>Theo dõi dịch vụ</strong><span>Tra cứu các hạng mục chưa giao</span></a>
+            <a class="dashboard-link" asp-controller="CatalogPages" asp-action="StockLookup"><strong>Tra cứu tồn kho</strong><span>Kiểm tra sản phẩm còn hàng</span></a>
+        }
+        @if (warehouse)
+        {
+            <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases"><strong>Lập phiếu mua</strong><span>Ghi nhận hàng nhập chờ duyệt</span></a>
+            <a class="dashboard-link" asp-controller="StocktakePages" asp-action="Create"><strong>Lập phiếu kiểm kê</strong><span>Đối chiếu số lượng thực tế</span></a>
+            <a class="dashboard-link" asp-controller="CatalogPages" asp-action="StockLookup"><strong>Tra cứu tồn kho</strong><span>Xem tồn hiện hành</span></a>
+            <a class="dashboard-link" asp-controller="InventoryReports" asp-action="Index"><strong>Lập báo cáo tồn kho</strong><span>Tổng hợp số liệu theo tháng</span></a>
+        }
     </div>
 </section>

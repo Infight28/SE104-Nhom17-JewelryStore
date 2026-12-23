@@ -1,0 +1,40 @@
+@{
+    ViewData["Title"] = "Tài khoản của bạn";
+    var fullName = User.FindFirst(ClaimTypes.Name)?.Value ?? "";
+    var employeeId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "";
+    var roleDisplay = role switch
+    {
+        "QuanLy" => "Quản lý cửa hàng",
+        "NhanVienBanHang" => "Nhân viên bán hàng",
+        "NhanVienKho" => "Nhân viên kho",
+        _ => "Chưa xác định"
+    };
+}
+
+<div class="page-header">
+    <div>
+        <h1>Tài khoản của bạn</h1>
+        <p class="page-subtitle">Xin chào, @(fullName).</p>
+    </div>
+</div>
+
+<section class="card account-card" aria-labelledby="account-info-heading">
+    <h2 id="account-info-heading" class="card-title"><span class="card-title-left">Thông tin nhân viên</span></h2>
+    <dl class="account-details">
+        <div><dt>Họ và tên</dt><dd>@fullName</dd></div>
+        <div><dt>Mã nhân viên</dt><dd class="code-mono">@employeeId</dd></div>
+        <div><dt>Vai trò</dt><dd><span class="badge badge-gold">@roleDisplay</span></dd></div>
+    </dl>
+    <div class="form-actions">
+        @if (User.IsInRole("QuanLy"))
+        {
+            <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Xem danh sách nhân viên</a>
+        }
+        <a class="btn btn-primary" asp-controller="Account" asp-action="ChangePassword">Đổi mật khẩu</a>
+        <form asp-controller="Account" asp-action="Logout" method="post" class="account-inline-form">
+            @Html.AntiForgeryToken()
+            <button type="submit" class="btn btn-outline">Đăng xuất</button>
+        </form>
+    </div>
+</section>
