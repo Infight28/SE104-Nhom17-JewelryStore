@@ -4,7 +4,7 @@
     var tabs = new[] { ("products", "Sản phẩm"), ("types", "Loại sản phẩm"), ("units", "Đơn vị tính"), ("suppliers", "Nhà cung cấp"), ("services", "Dịch vụ") };
 }
 <div class="page-header">
-    <div><h1>@Model.Title</h1><p class="page-subtitle">@(Model.CanManage ? "Quản lý danh mục lưu trong cơ sở dữ liệu." : "Tra cứu danh mục hiện hành. Chỉ quản lý được cập nhật.")</p></div>
+    <div><h1>@Model.Title</h1><p class="page-subtitle">@(Model.CanManage ? "Cập nhật và tra cứu danh mục cửa hàng." : "Tra cứu danh mục cửa hàng.")</p></div>
     @if (Model.CanManage)
     {
         <a class="btn btn-primary" asp-action="Create" asp-route-kind="@Model.Kind">+ Thêm mới</a>

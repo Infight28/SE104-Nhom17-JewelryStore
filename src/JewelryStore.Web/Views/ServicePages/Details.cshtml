@@ -7,6 +7,7 @@
     string Money(decimal value) => value.ToString("N2", vi) + " đ";
     string DateTimeLabel(DateTime value) => value.ToString("dd/MM/yyyy HH:mm:ss");
 }
+<div class="no-print">
 <div class="page-header"><div><h1>Phiếu dịch vụ @o.VoucherId</h1><p class="page-subtitle">Lập ngày @DateTimeLabel(o.CreatedAt) • Người lập: @o.CreatorName (@o.CreatorId)</p></div><div class="header-actions-group no-print"><a class="btn btn-outline" asp-action="Index">Danh sách</a><a class="btn btn-outline" asp-action="StatusBoard">Tình trạng dịch vụ</a><button class="btn btn-outline" type="button" onclick="window.print()">In phiếu</button></div></div>
 <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
 <section class="card">
@@ -81,4 +82,26 @@
     }
     else if (o.TotalRemaining == 0m) { <p class="muted">Đã thu đủ tiền dịch vụ.</p> }
     @if (!Model.PeriodOpen) { <p class="muted no-print">Kỳ hiện tại đã chốt hoặc khóa. Chỉ được tra cứu.</p> }
+</section>
+
+</div>
+<section class="print-document print-only" aria-label="Phiếu dịch vụ để in">
+    <header class="print-heading"><strong>SevenTeen Jewellers</strong><h1>PHIẾU DỊCH VỤ</h1></header>
+    <p><strong>Số phiếu:</strong> @o.VoucherId <strong> · Ngày lập:</strong> @DateTimeLabel(o.CreatedAt)</p>
+    <p><strong>Khách hàng:</strong> @o.CustomerName <strong> · Số điện thoại:</strong> @o.CustomerPhone</p>
+    <p><strong>Người lập:</strong> @o.CreatorName (@o.CreatorId) <strong> · Tình trạng:</strong> @o.ProgressStatus</p>
+    <p><strong>Tỷ lệ trả trước:</strong> @((o.AppliedPrepayRatio * 100m).ToString("0.##", vi))%</p>
+    <table class="table print-table"><thead><tr><th>STT</th><th>Dịch vụ</th><th>Đơn giá DV</th><th>Đơn giá tính</th><th>SL</th><th>Thành tiền</th><th>Trả trước</th><th>Còn lại lúc lập</th><th>Ngày giao dự kiến</th><th>Tình trạng</th></tr></thead><tbody>
+    @foreach (var l in o.Lines)
+    {
+        <tr><td>@l.LineNumber</td><td>@l.ServiceTypeName</td><td>@Money(l.BaseUnitPrice)</td><td>@Money(l.CalculatedUnitPrice)</td><td>@l.Quantity</td><td>@Money(l.LineTotal)</td><td>@Money(l.PrepaidAmount)</td><td>@Money(l.InitialRemainingAmount)</td><td>@l.DeliveryDate.ToString("dd/MM/yyyy")</td><td>@l.LineStatus</td></tr>
+        @if (!string.IsNullOrWhiteSpace(l.ItemDescription) || !string.IsNullOrWhiteSpace(l.IntakeCondition) || !string.IsNullOrWhiteSpace(l.Note))
+        {
+            <tr><td colspan="10"><strong>Món đồ:</strong> @(l.ItemDescription ?? "—") · <strong>Tình trạng tiếp nhận:</strong> @(l.IntakeCondition ?? "—") · <strong>Ghi chú:</strong> @(l.Note ?? "—")</td></tr>
+        }
+    }
+    </tbody></table>
+    <p><strong>Tổng tiền:</strong> @Money(o.TotalAmount) · <strong>Trả trước:</strong> @Money(o.TotalPrepaid)</p>
+    <p><strong>Đã thu:</strong> @Money(o.TotalCollected) · <strong>Còn phải thu:</strong> @Money(o.TotalRemaining)</p>
+    <p>Khoản thu thêm được ghi nhận cho toàn phiếu, không phân bổ theo từng hạng mục.</p>
 </section>

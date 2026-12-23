@@ -53,7 +53,7 @@
                 <div class="form-group"><label for="received-amount">Số tiền nhận (đ) <span class="req">*</span></label><input id="received-amount" name="Input.ReceivedAmount" type="text" inputmode="decimal" maxlength="32" value="@Model.Input.ReceivedAmount" required /><button class="btn btn-outline btn-sm" type="button" id="fill-total">Nhận đúng tổng tiền</button></div>
                 <div class="form-group"><label>Tiền thừa dự kiến</label><p><strong id="voucher-change">—</strong> đ</p></div>
             </div>
-            <p class="muted">Giá và tồn hiện tại sẽ được Backend kiểm tra lại khi lưu. Tiền mặt phải nhận đủ; chuyển khoản phải đúng tổng tiền.</p>
+            <p class="muted">Giá và tồn kho sẽ được kiểm tra lại khi lưu. Tiền mặt phải nhận đủ; chuyển khoản phải đúng tổng tiền.</p>
         }
         <p id="voucher-preview-message" class="muted" aria-live="polite"></p>
         <div class="form-actions"><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Đóng</a><button class="btn btn-primary" type="submit">@(Model.IsEdit ? "Lưu cập nhật" : Model.IsPurchase ? "Lưu & gửi duyệt" : "Lưu phiếu bán")</button></div>

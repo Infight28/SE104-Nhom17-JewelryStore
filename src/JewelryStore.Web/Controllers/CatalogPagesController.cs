@@ -91,16 +91,50 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
 
     [HttpGet("/stock-lookup")]
     public async Task<IActionResult> StockLookup([FromQuery] string? q = null, [FromQuery] string? productTypeId = null,
-        [FromQuery] string? stockLevel = null, CancellationToken ct = default)
+        [FromQuery] string? stockLevel = null, [FromQuery] string? unitId = null,
+        [FromQuery] string? status = null, [FromQuery] string? purchasePrice = null,
+        [FromQuery] string? profitPercent = null, [FromQuery] string? quantity = null,
+        CancellationToken ct = default)
     {
         var query = (q ?? "").Trim();
         var level = stockLevel is "avail" or "zero" ? stockLevel : "all";
+        var state = (status ?? "all").Trim();
+        if (state == "") state = "all";
+        var unit = (unitId ?? "").Trim();
+        var priceText = (purchasePrice ?? "").Trim();
+        var profitText = (profitPercent ?? "").Trim();
+        var quantityText = (quantity ?? "").Trim();
         var productTypes = await types.GetAllAsync(ct);
+        var page = new StockLookupPageViewModel(query, productTypeId, level, productTypes, [])
+        { UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText };
+        var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua");
+        var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận");
+        var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn");
+        if (state is not ("all" or "active" or "inactive")) ModelState.AddModelError("", "Tình trạng sản phẩm không hợp lệ.");
+        if (unit.Length > 0 && !productTypes.Any(t => t.UnitId == unit)) ModelState.AddModelError("", "Đơn vị tính không hợp lệ.");
+        if (!ModelState.IsValid) return View(page);
         var rows = await inventory.SearchStockAsync(new StockFilterRequest
         {
-            Keyword = query, ProductTypeId = productTypeId, StockLevel = level == "all" ? null : level
+            Keyword = query, ProductTypeId = productTypeId, StockLevel = level == "all" ? null : level,
+            IsActive = state == "active" ? true : state == "inactive" ? false : null
         }, ct);
-        return View(new StockLookupPageViewModel(query, productTypeId, level, productTypes, rows));
+        var map = productTypes.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+        return View(page with { Rows = rows.Where(p =>
+            (unit.Length == 0 || (map.TryGetValue(p.ProductTypeCode, out var t) && t.UnitId == unit)) &&
+            (!price.HasValue || p.PurchasePrice == price.Value) &&
+            (!profit.HasValue || (map.TryGetValue(p.ProductTypeCode, out var pt) && pt.ProfitRate * 100m == profit.Value)) &&
+            (!amount.HasValue || p.CurrentStock == amount.Value)).ToArray() });
+    }
+
+    private decimal? StockNumber(string text, int scale, decimal max, string label)
+    {
+        if (text.Length == 0) return null;
+        var raw = text.Replace(',', '.');
+        if (raw.Length <= 32 && raw.All(c => char.IsAsciiDigit(c) || c == '.') &&
+            decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
+            value >= 0m && value <= max && decimal.Round(value, scale) == value) return value;
+        ModelState.AddModelError("", $"{label} không hợp lệ. Nhập số không âm, tối đa {scale} chữ số thập phân.");
+        return null;
     }
 
     [Authorize(Roles = AuthConstants.Manager)]

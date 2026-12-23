@@ -31,6 +31,8 @@ public sealed record VoucherIndexPage(string Kind, string Query, string Status, 
     string ToDate, string MinimumTotal, bool CanCreate, IReadOnlyList<PurchaseReceiptDto> Purchases,
     IReadOnlyList<SaleReceiptDto> Sales)
 {
+    public string SupplierId { get; init; } = "";
+    public string PaymentMethod { get; init; } = "";
     public bool IsPurchase => Kind == "purchases";
 }
 

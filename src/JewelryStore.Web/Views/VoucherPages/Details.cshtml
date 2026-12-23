@@ -7,8 +7,9 @@
     string Money(decimal v) => v.ToString("N2", vn);
     string Qty(decimal v) => v.ToString("#,0.###", vn);
 }
+<div class="print-only print-heading"><strong>SevenTeen Jewellers</strong></div>
 <div class="page-header no-print">
-    <div><h1>@ViewData["Title"]</h1><p class="page-subtitle">Chi tiết chứng từ đã lưu trong cơ sở dữ liệu.</p></div>
+    <div><h1>@ViewData["Title"]</h1><p class="page-subtitle">Thông tin và chi tiết chứng từ.</p></div>
     <div class="header-actions-group">
         @if (Model.CanEdit) { <a class="btn btn-primary" asp-action="Edit" asp-route-kind="@Model.Kind" asp-route-code="@Model.Code">Sửa phiếu mua</a> }
         <button class="btn btn-outline" type="button" onclick="window.print()">In phiếu</button>
@@ -57,6 +58,6 @@ else if (Model.Sale is { } s)
         }
         </tbody><tfoot><tr><th colspan="6">Tổng tiền (đ)</th><th>@Money(s.TotalAmount)</th></tr></tfoot></table></div>
         <div class="form-grid"><div><strong>Số tiền nhận:</strong> @Money(s.ReceivedAmount) đ</div><div><strong>Tiền thừa:</strong> @Money(s.ChangeAmount) đ</div></div>
-        <p class="muted">Phiếu bán đã ghi nhận không có thao tác duyệt, sửa hoặc hủy trong phạm vi hiện tại.</p>
+        <p class="muted no-print">Phiếu bán đã ghi nhận và thanh toán.</p>
     </section>
 }

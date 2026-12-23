@@ -9,7 +9,7 @@
     string Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 }
 <div class="page-header">
-    <div><h1>@title</h1><p class="page-subtitle">Tra cứu theo số phiếu, tên khách hàng hoặc số điện thoại. Dữ liệu lấy từ các phiếu dịch vụ đã lưu.</p></div>
+    <div><h1>@title</h1><p class="page-subtitle">Tra cứu theo số phiếu, tên hoặc số điện thoại khách hàng.</p></div>
     <div class="header-actions-group">
         @if (User.IsInRole("NhanVienBanHang"))
         { <a class="btn btn-primary" asp-action="Create">+ Lập phiếu dịch vụ</a> }

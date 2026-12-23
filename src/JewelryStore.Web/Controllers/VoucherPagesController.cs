@@ -32,7 +32,8 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
 
     [HttpGet("")]
     public async Task<IActionResult> Index([FromRoute] string kind, [FromQuery] string? q, [FromQuery] string? status,
-        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? minimumTotal, CancellationToken ct)
+        [FromQuery] string? from, [FromQuery] string? to, [FromQuery] string? minimumTotal, [FromQuery] string? supplierId,
+        [FromQuery] string? paymentMethod, CancellationToken ct)
     {
         if (!Known(kind)) return NotFound();
         var keyword = (q ?? "").Trim();
@@ -40,7 +41,12 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         var fromText = (from ?? "").Trim();
         var toText = (to ?? "").Trim();
         var minText = (minimumTotal ?? "").Trim();
-        var page = new VoucherIndexPage(kind, keyword, state, fromText, toText, minText, MayCreate(kind), [], []);
+        var supplierCode = (supplierId ?? "").Trim();
+        var payment = (paymentMethod ?? "").Trim();
+        var page = new VoucherIndexPage(kind, keyword, state, fromText, toText, minText, MayCreate(kind), [], [])
+        { SupplierId = supplierCode, PaymentMethod = payment };
+        if (kind == "purchases" && supplierCode.Length > 20) ModelState.AddModelError("", "Mã nhà cung cấp tối đa 20 ký tự.");
+        if (kind == "sales" && payment is not ("" or "Cash" or "BankTransfer")) ModelState.AddModelError("", "Phương thức thanh toán không hợp lệ.");
         var fromDate = ParseDate(fromText, "Từ ngày");
         var toDate = ParseDate(toText, "Đến ngày");
         decimal? min = null;
@@ -56,7 +62,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         if (!ModelState.IsValid) return View(page);
         if (kind == "purchases")
         {
-            var r = await purchases.SearchAsync(new PurchaseFilterRequest { Keyword = keyword, Status = state,
+            var r = await purchases.SearchAsync(new PurchaseFilterRequest { Keyword = keyword, Status = state, SupplierId = supplierCode,
                 FromDate = fromDate, ToDate = toDate, MinTotal = min }, ct);
             if (!r.Succeeded) { if (r.ErrorCode == ServiceErrorCode.Forbidden) return Forbid(); AddErrors(r); return View(page); }
             return View(page with { Purchases = r.Data! });
@@ -66,7 +72,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             var r = await sales.SearchAsync(new SaleFilterRequest { Keyword = keyword, FromDate = fromDate,
                 ToDate = toDate, MinTotal = min }, ct);
             if (!r.Succeeded) { if (r.ErrorCode == ServiceErrorCode.Forbidden) return Forbid(); AddErrors(r); return View(page); }
-            return View(page with { Sales = r.Data! });
+            return View(page with { Sales = r.Data!.Where(v => payment.Length == 0 || v.PaymentMethod.ToString() == payment).ToArray() });
         }
     }
 
