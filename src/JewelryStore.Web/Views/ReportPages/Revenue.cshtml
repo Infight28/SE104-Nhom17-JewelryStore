@@ -7,7 +7,7 @@
     var vn = CultureInfo.GetCultureInfo("vi-VN");
     string Money(decimal value) => value.ToString("N2", vn) + " đ";
 }
-<div class="page-header"><div><h1>Báo cáo doanh thu</h1><p class="page-subtitle">BM14 — Doanh thu bán hàng và thực thu dịch vụ theo tháng.</p></div>@if (Model.Report is not null) { <button class="btn btn-outline no-print" type="button" onclick="window.print()">In báo cáo</button> }</div>
+<div class="page-header"><div><h1>Báo cáo doanh thu</h1><p class="page-subtitle">Theo dõi doanh thu bán hàng và các khoản tiền dịch vụ đã thu trong tháng.</p></div>@if (Model.Report is not null) { <button class="btn btn-outline no-print" type="button" onclick="window.print()">In báo cáo</button> }</div>
 <section class="card no-print">
     <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
     <form asp-action="Revenue" method="get" class="filter-bar">
@@ -18,7 +18,7 @@
 @if (Model.Report is { } r)
 {
     <section class="card">
-        <h2 class="card-title">Tháng @r.YearMonth <span class="badge @(r.IsSnapshot ? "badge-success" : "badge-warning")">@(r.Status == AccountingPeriodStatus.Locked ? "Đã khóa" : r.IsSnapshot ? "Đã chốt" : "Mở")</span></h2>
+        <h2 class="card-title">Tháng @(r.YearMonth.Substring(5, 2))/@(r.YearMonth.Substring(0, 4)) <span class="badge @(r.IsSnapshot ? "badge-success" : "badge-warning")">@(r.Status == AccountingPeriodStatus.Locked ? "Đã khóa" : r.IsSnapshot ? "Đã chốt" : "Mở")</span></h2>
         <p class="muted">@(r.IsSnapshot ? "Đọc số liệu đã cố định khi chốt kỳ." : "Số liệu đang cập nhật theo giao dịch thực tế.")</p>
         <div class="form-grid">
             <div><strong>Doanh thu bán hàng</strong><p id="sales-revenue-total">@Money(r.SalesTotal)</p></div>
