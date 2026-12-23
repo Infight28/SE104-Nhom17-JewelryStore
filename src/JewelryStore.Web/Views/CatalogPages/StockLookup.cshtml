@@ -3,15 +3,29 @@
 @{
     ViewData["Title"] = "Tra cứu tồn kho";
     var vn = CultureInfo.GetCultureInfo("vi-VN");
+    var typeMap = Model.Types.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
+    var units = Model.Types.GroupBy(t => t.UnitId).Select(g => g.First()).OrderBy(t => t.UnitName).ToArray();
 }
-<div class="page-header"><div><h1>Tra cứu sản phẩm tồn kho</h1><p class="page-subtitle">Số lượng hiện tại từ cơ sở dữ liệu. Không phải báo cáo tồn kho theo tháng.</p></div></div>
+<div class="page-header"><div><h1>Tra cứu sản phẩm tồn kho</h1><p class="page-subtitle">Tra cứu hàng hóa và số lượng tồn hiện tại.</p></div></div>
 <section class="card">
     <form method="get" asp-action="StockLookup">
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
         <div class="form-grid">
             <div class="form-group"><label for="q">Mã hoặc tên sản phẩm</label><input id="q" name="q" value="@Model.Query" maxlength="150" /></div>
             <div class="form-group"><label for="productTypeId">Loại sản phẩm</label><select name="productTypeId" id="productTypeId"><option value="">Tất cả</option>@foreach (var type in Model.Types) { <option value="@type.Id" selected="@(type.Id == Model.ProductTypeId)">@type.Name</option> }</select></div>
             <div class="form-group"><label for="stockLevel">Mức tồn</label><select id="stockLevel" name="stockLevel"><option value="all" selected="@(Model.StockLevel == "all")">Tất cả</option><option value="avail" selected="@(Model.StockLevel == "avail")">Còn hàng</option><option value="zero" selected="@(Model.StockLevel == "zero")">Hết hàng</option></select></div>
         </div>
+        <details class="advanced-filters" open="@Model.HasAdvancedFilters">
+            <summary>Bộ lọc nâng cao</summary>
+            <div class="form-grid">
+                <div class="form-group"><label for="unitId">Đơn vị tính</label><select id="unitId" name="unitId"><option value="">Tất cả</option>@foreach (var u in units) { <option value="@u.UnitId" selected="@(u.UnitId == Model.UnitId)">@u.UnitName</option> }</select></div>
+                <div class="form-group"><label for="stockStatus">Tình trạng</label><select id="stockStatus" name="status"><option value="all" selected="@(Model.Status == "all")">Tất cả</option><option value="active" selected="@(Model.Status == "active")">Đang kinh doanh</option><option value="inactive" selected="@(Model.Status == "inactive")">Ngừng kinh doanh</option></select></div>
+                <div class="form-group"><label for="purchasePrice">Đơn giá mua (đ)</label><input id="purchasePrice" name="purchasePrice" inputmode="decimal" maxlength="32" value="@Model.PurchasePrice" /></div>
+                <div class="form-group"><label for="profitPercent">Tỷ lệ lợi nhuận (%)</label><input id="profitPercent" name="profitPercent" inputmode="decimal" maxlength="32" value="@Model.ProfitPercent" /></div>
+                <div class="form-group"><label for="quantity">Số lượng tồn</label><input id="quantity" name="quantity" inputmode="decimal" maxlength="32" value="@Model.Quantity" /></div>
+            </div>
+            <p class="muted">Các ô số lọc theo giá trị chính xác; để trống nếu không cần lọc. Không nhập dấu phân cách hàng nghìn.</p>
+        </details>
         <div class="form-actions"><button type="submit" class="btn btn-primary">Tra cứu</button><a asp-action="StockLookup" class="btn btn-outline">Xóa bộ lọc</a></div>
     </form>
 </section>
@@ -21,12 +35,12 @@
     else
     {
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>STT</th><th>Mã SP</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th>ĐVT</th><th class="text-right">Giá bán (đ)</th><th class="text-right">Tồn hiện tại</th><th>Tình trạng</th></tr></thead>
+            <thead><tr><th>STT</th><th>Mã SP</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th>ĐVT</th><th class="text-right">Đơn giá mua (đ)</th><th class="text-right">Lợi nhuận (%)</th><th class="text-right">Giá bán (đ)</th><th class="text-right">Tồn hiện tại</th><th>Tình trạng</th></tr></thead>
             <tbody>
             @for (var i = 0; i < Model.Rows.Count; i++)
             {
                 var p = Model.Rows[i];
-                <tr><td>@(i + 1)</td><td class="code-mono">@p.ProductCode</td><td>@p.ProductName</td><td>@p.ProductTypeName</td><td>@p.UnitName</td><td class="text-right">@p.SellingPrice.ToString("N2", vn)</td><td class="text-right">@p.CurrentStock.ToString("#,0.###", vn)</td><td>@(p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")</td></tr>
+                <tr><td>@(i + 1)</td><td class="code-mono">@p.ProductCode</td><td>@p.ProductName</td><td>@p.ProductTypeName</td><td>@p.UnitName</td><td class="text-right">@p.PurchasePrice.ToString("N2", vn)</td><td class="text-right">@(typeMap.TryGetValue(p.ProductTypeCode, out var t) ? (t.ProfitRate * 100m).ToString("0.####", vn) + "%" : "—")</td><td class="text-right">@p.SellingPrice.ToString("N2", vn)</td><td class="text-right">@p.CurrentStock.ToString("#,0.###", vn)</td><td>@(p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")</td></tr>
             }
             </tbody>
         </table></div>

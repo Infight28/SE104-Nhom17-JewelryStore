@@ -9,7 +9,6 @@
     var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
     ViewData["Title"] = pageTitle;
 }
-
 @section Styles {
     <style>
         .inventory-report-filter input[type="month"] {
@@ -18,15 +17,12 @@
         }
     </style>
 }
-
-<div class="page-header">
-    <div>
-        <h1>@pageTitle</h1>
-        <p class="page-subtitle">Theo dõi tồn đầu kỳ, lượng mua vào, lượng bán ra và tồn cuối kỳ theo từng sản phẩm.</p>
-    </div>
+<div class="page-header no-print">
+    <div><h1>@pageTitle</h1><p class="page-subtitle">Theo dõi tồn đầu kỳ, lượng mua vào, lượng bán ra và tồn cuối kỳ theo từng sản phẩm.</p></div>
+    @if (Model.Report is not null)
+    { <button class="btn btn-outline" type="button" onclick="window.print()">In báo cáo</button> }
 </div>
-
-<section class="card" aria-labelledby="report-filter-heading">
+<section class="card no-print" aria-labelledby="report-filter-heading">
     <h2 id="report-filter-heading" class="card-title"><span class="card-title-left">Chọn tháng báo cáo</span></h2>
     <div asp-validation-summary="ModelOnly" role="alert"></div>
     <form asp-controller="InventoryReports" asp-action="Index" method="get" class="filter-bar inventory-report-filter">
@@ -39,7 +35,6 @@
         <button type="submit" class="btn btn-primary">@actionLabel</button>
     </form>
 </section>
-
 @if (Model.Report is { } report)
 {
     var monthLabel = DateOnly.TryParseExact(report.YearMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
@@ -50,48 +45,25 @@
         AccountingPeriodStatus.Locked => "Số liệu đã khóa",
         _ => "Số liệu đang cập nhật"
     };
-
+    <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong></div>
     <section class="card" aria-labelledby="inventory-report-heading">
         <h2 id="inventory-report-heading" class="card-title">
             <span class="card-title-left">Báo cáo tồn kho — tháng @monthLabel</span>
             <span class="badge @(report.IsSnapshot ? "badge-success" : "badge-warning")">@statusLabel</span>
         </h2>
-        <p class="muted">@(report.IsSnapshot
-            ? "Số liệu đã được cố định khi chốt kỳ."
-            : "Số liệu có thể thay đổi khi phát sinh giao dịch trong tháng.")</p>
-
+        <p class="muted">@(report.IsSnapshot ? "Số liệu đã được cố định khi chốt kỳ." : "Số liệu có thể thay đổi khi phát sinh giao dịch trong tháng.")</p>
         @if (report.Rows.Count == 0)
-        {
-            <p>Chưa có số liệu tồn kho cho tháng này. Bạn có thể chọn tháng khác để xem báo cáo.</p>
-        }
+        { <p>Chưa có số liệu tồn kho cho tháng này. Bạn có thể chọn tháng khác để xem báo cáo.</p> }
         else
         {
             <div class="table-wrap" tabindex="0" role="region" aria-label="Bảng báo cáo tồn kho">
                 <table class="table">
-                    <thead>
-                        <tr>
-                            <th scope="col">STT</th>
-                            <th scope="col">Sản phẩm</th>
-                            <th scope="col" class="text-right">Tồn đầu</th>
-                            <th scope="col" class="text-right">Số lượng mua vào</th>
-                            <th scope="col" class="text-right">Số lượng bán ra</th>
-                            <th scope="col" class="text-right">Tồn cuối</th>
-                            <th scope="col">Đơn vị tính</th>
-                        </tr>
-                    </thead>
+                    <thead><tr><th scope="col">STT</th><th scope="col">Sản phẩm</th><th scope="col" class="text-right">Tồn đầu</th><th scope="col" class="text-right">Số lượng mua vào</th><th scope="col" class="text-right">Số lượng bán ra</th><th scope="col" class="text-right">Tồn cuối</th><th scope="col">Đơn vị tính</th></tr></thead>
                     <tbody>
                         @for (var index = 0; index < report.Rows.Count; index++)
                         {
                             var row = report.Rows[index];
-                            <tr>
-                                <td class="num">@(index + 1)</td>
-                                <td>@row.ProductName<br /><span class="muted code-mono">@row.ProductCode</span></td>
-                                <td class="text-right">@row.OpeningQuantity.ToString("#,0.###", vietnamese)</td>
-                                <td class="text-right">@row.PurchasedQuantity.ToString("#,0.###", vietnamese)</td>
-                                <td class="text-right">@row.SoldQuantity.ToString("#,0.###", vietnamese)</td>
-                                <td class="text-right">@row.ClosingQuantity.ToString("#,0.###", vietnamese)</td>
-                                <td>@row.UnitName</td>
-                            </tr>
+                            <tr><td class="num">@(index + 1)</td><td>@row.ProductName<br /><span class="muted code-mono">@row.ProductCode</span></td><td class="text-right">@row.OpeningQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.PurchasedQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.SoldQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.ClosingQuantity.ToString("#,0.###", vietnamese)</td><td>@row.UnitName</td></tr>
                         }
                     </tbody>
                 </table>

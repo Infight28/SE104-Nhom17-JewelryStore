@@ -6,6 +6,7 @@
     string Qty(decimal value) => value.ToString("#,0.###", vn);
     ViewData["Title"] = "Phiếu kiểm kê " + r.VoucherCode;
 }
+<div class="print-only print-heading"><strong>SevenTeen Jewellers</strong></div>
 <div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print"><button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
 <section class="card">
     <h2 class="card-title">Thông tin kiểm kê <span class="badge @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>

@@ -12,7 +12,7 @@
         <p class="page-subtitle">Xin chào, @fullName. Tháng @month • @Model.Today.ToString("dd/MM/yyyy")</p></div>
     @if (Model.PeriodStatus is not null)
     {
-        <span class="badge @(Model.PeriodStatus == "Mở" ? "badge-warning" : "badge-success")">Kỳ kế toán: @Model.PeriodStatus</span>
+        <span class="badge @(Model.PeriodStatus == "Mở" ? "badge-warning" : "badge-success")">Kỳ báo cáo: @Model.PeriodStatus</span>
     }
 </div>
 <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>

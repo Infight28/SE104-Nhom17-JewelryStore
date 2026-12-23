@@ -80,7 +80,7 @@ public sealed class DashboardShellIntegrationTests
         var closed = await manager.GetStringAsync("/Account/Index");
         Assert.Equal(Money(110m), Metric(closed, "sales-revenue"));
         Assert.Equal(Money(50m), Metric(closed, "service-revenue"));
-        Assert.Contains("Kỳ kế toán: Đã chốt", WebUtility.HtmlDecode(closed));
+        Assert.Contains("Kỳ báo cáo: Đã chốt", WebUtility.HtmlDecode(closed));
     }
 
     [SqlServerFact]

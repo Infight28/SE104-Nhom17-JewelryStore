@@ -34,4 +34,12 @@ public sealed class CatalogPageEditorViewModel
 }
 
 public sealed record StockLookupPageViewModel(string Query, string? ProductTypeId, string StockLevel,
-    IReadOnlyList<ProductTypeDto> Types, IReadOnlyList<ProductStockDto> Rows);
+    IReadOnlyList<ProductTypeDto> Types, IReadOnlyList<ProductStockDto> Rows)
+{
+    public string UnitId { get; init; } = "";
+    public string Status { get; init; } = "all";
+    public string PurchasePrice { get; init; } = "";
+    public string ProfitPercent { get; init; } = "";
+    public string Quantity { get; init; } = "";
+    public bool HasAdvancedFilters => UnitId.Length > 0 || Status != "all" || PurchasePrice.Length > 0 || ProfitPercent.Length > 0 || Quantity.Length > 0;
+}
