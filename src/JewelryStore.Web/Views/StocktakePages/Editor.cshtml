@@ -1,0 +1,56 @@
+@model StocktakeEditorPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Lập phiếu kiểm kê kho";
+    var inv = CultureInfo.InvariantCulture;
+}
+<div class="page-header"><div><h1>Lập phiếu kiểm kê kho</h1><p class="page-subtitle">Nhập số lượng đếm thực tế tại thời điểm hiện tại. Hệ thống lưu tồn và chênh lệch để đối chiếu, không điều chỉnh tồn kho.</p></div><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div>
+<form id="stocktake-form" method="post" asp-action="Create">
+    @Html.AntiForgeryToken()
+    <section class="card">
+        <h2 class="card-title">Thông tin phiếu</h2>
+        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        @if (!Model.PeriodOpen) { <p class="alert alert-error" role="alert">Kỳ hiện tại đã chốt hoặc khóa. Không thể lập phiếu kiểm kê.</p> }
+        <div class="form-grid">
+            <div class="form-group"><label for="stocktake-code">Số phiếu</label><input id="stocktake-code" name="Input.VoucherCode" value="@Model.Input.VoucherCode" readonly /></div>
+            <div class="form-group"><label for="stocktake-date">Ngày kiểm kê</label><input id="stocktake-date" type="date" name="Input.StocktakeDate" value="@Model.Input.StocktakeDate" readonly /></div>
+            <div class="form-group"><label>Người thực hiện</label><p>@User.Identity?.Name</p></div>
+            <div class="form-group"><label for="stocktake-note">Ghi chú</label><input id="stocktake-note" name="Input.Note" maxlength="255" value="@Model.Input.Note" /></div>
+        </div>
+    </section>
+    <section class="card">
+        <div class="page-header"><h2 class="card-title">Chi tiết kiểm kê <span class="req">*</span></h2><button id="add-stocktake-line" class="btn btn-outline btn-sm" type="button">+ Thêm sản phẩm</button></div>
+        @if (Model.Products.Count == 0) { <p class="muted">Chưa có sản phẩm trong danh mục.</p> }
+        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm <span class="req">*</span></th><th>ĐVT</th><th>Tồn hệ thống</th><th>Tồn thực tế <span class="req">*</span></th><th>Chênh lệch</th><th>Lý do (bắt buộc nếu lệch)</th><th>Thao tác</th></tr></thead>
+            <tbody id="stocktake-lines">
+            @for (var i = 0; i < Model.Input.Lines.Count; i++)
+            {
+                var l = Model.Input.Lines[i];
+                <tr data-stocktake-line>
+                    <td data-display="number">@(i + 1)</td>
+                    <td><select name="Input.Lines[@i].ProductId" data-field="ProductId" aria-label="Sản phẩm dòng @(i + 1)" required><option value="">-- Chọn sản phẩm --</option>@foreach (var p in Model.Products) { <option value="@p.ProductCode" selected="@(p.ProductCode == l.ProductId)" data-unit="@p.UnitName" data-stock="@p.CurrentStock.ToString(inv)" data-decimal="@(p.AllowDecimal ? "true" : "false")">@p.ProductCode — @p.ProductName @(!p.IsActive ? "(Ngừng kinh doanh)" : "")</option> }</select></td>
+                    <td data-display="unit">—</td><td data-display="stock">—</td>
+                    <td><input name="Input.Lines[@i].ActualQuantity" data-field="ActualQuantity" type="text" inputmode="decimal" maxlength="32" value="@l.ActualQuantity" required aria-label="Tồn thực tế dòng @(i + 1)" /></td>
+                    <td data-display="difference">—</td>
+                    <td><input name="Input.Lines[@i].Reason" data-field="Reason" maxlength="255" value="@l.Reason" aria-label="Lý do dòng @(i + 1)" /></td>
+                    <td><button type="button" class="btn btn-outline btn-sm" data-remove-line>Xóa dòng</button></td>
+                </tr>
+            }
+            </tbody>
+        </table></div>
+        <p class="muted">Tồn thực tế có thể bằng 0; số lượng theo đơn vị tính, tối đa 3 chữ số thập phân. Chênh lệch = tồn thực tế − tồn hệ thống. Tồn hệ thống được đọc lại khi lưu; nếu đã thay đổi, hãy kiểm tra số liệu và lý do trước khi gửi lại.</p>
+        <p id="stocktake-preview-message" class="muted" aria-live="polite"></p>
+        <div class="form-actions"><a class="btn btn-outline" asp-action="Index">Đóng</a><button type="submit" class="btn btn-primary" disabled="@(!Model.PeriodOpen || Model.Products.Count == 0)">Lưu phiếu chờ xác nhận</button></div>
+    </section>
+</form>
+<template id="stocktake-line-template">
+    <tr data-stocktake-line>
+        <td data-display="number"></td>
+        <td><select data-field="ProductId" required aria-label="Sản phẩm"><option value="">-- Chọn sản phẩm --</option>@foreach (var p in Model.Products) { <option value="@p.ProductCode" data-unit="@p.UnitName" data-stock="@p.CurrentStock.ToString(inv)" data-decimal="@(p.AllowDecimal ? "true" : "false")">@p.ProductCode — @p.ProductName @(!p.IsActive ? "(Ngừng kinh doanh)" : "")</option> }</select></td>
+        <td data-display="unit">—</td><td data-display="stock">—</td>
+        <td><input data-field="ActualQuantity" type="text" inputmode="decimal" maxlength="32" required aria-label="Tồn thực tế" /></td>
+        <td data-display="difference">—</td><td><input data-field="Reason" maxlength="255" aria-label="Lý do chênh lệch" /></td>
+        <td><button type="button" class="btn btn-outline btn-sm" data-remove-line>Xóa dòng</button></td>
+    </tr>
+</template>
+@section Scripts { <script src="~/js/stocktake-pages.js" asp-append-version="true" defer></script> }

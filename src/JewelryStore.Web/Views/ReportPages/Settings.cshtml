@@ -1,0 +1,29 @@
+@model ServiceRulePage
+@{
+    ViewData["Title"] = "Thay đổi quy định";
+}
+<div class="page-header"><div><h1>Thay đổi quy định</h1><p class="page-subtitle">QĐ15 — Quản lý danh mục, tỷ lệ lợi nhuận, đơn giá dịch vụ và tỷ lệ trả trước tối thiểu.</p></div></div>
+<section class="card">
+    <h2 class="card-title">Danh mục và giá</h2>
+    <p class="muted">Sử dụng các màn hình quản lý danh mục đã tích hợp; không tạo một nguồn dữ liệu quy định thứ hai.</p>
+    <div class="header-actions-group" style="flex-wrap:wrap;">
+        <a class="btn btn-outline" asp-controller="CatalogPages" asp-action="Index" asp-route-kind="units">Đơn vị tính</a>
+        <a class="btn btn-outline" asp-controller="CatalogPages" asp-action="Index" asp-route-kind="types">Loại sản phẩm &amp; tỷ lệ lợi nhuận</a>
+        <a class="btn btn-outline" asp-controller="CatalogPages" asp-action="Index" asp-route-kind="services">Dịch vụ &amp; đơn giá</a>
+    </div>
+</section>
+<section class="card">
+    <h2 class="card-title">Tỷ lệ trả trước tối thiểu của dịch vụ</h2>
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    @if (Model.HasSettings)
+    {
+        <form asp-action="SaveSettings" method="post" style="max-width:720px;">
+            @Html.AntiForgeryToken()
+            <div class="form-group"><label for="prepay-percent">Tỷ lệ trả trước (%) <span class="req">*</span></label><input id="prepay-percent" name="percent" type="text" inputmode="decimal" value="@Model.Percent" maxlength="12" required /><p class="muted">Nhập 0–100, tối đa 2 chữ số thập phân. Ví dụ: 70 tương ứng 70%.</p></div>
+            <div class="form-group"><label for="setting-note">Ghi chú thay đổi</label><input id="setting-note" name="note" maxlength="255" value="@Model.Note" /></div>
+            <p>Chỉ áp dụng cho phiếu dịch vụ mới. Không sửa tỷ lệ, giá hoặc số tiền đã ghi nhận trên phiếu cũ.</p>
+            <div class="form-actions"><a class="btn btn-outline" asp-action="Settings">Đóng / tải lại</a><button class="btn btn-primary" type="submit">Lưu quy định</button></div>
+        </form>
+    }
+    else { <p>Không tải được tham số hiện hành. Kiểm tra database trước khi cập nhật.</p> }
+</section>

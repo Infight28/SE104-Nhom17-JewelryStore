@@ -1,0 +1,33 @@
+@model StocktakeDetailPage
+@using System.Globalization
+@{
+    var r = Model.Receipt;
+    var vn = CultureInfo.GetCultureInfo("vi-VN");
+    string Qty(decimal value) => value.ToString("#,0.###", vn);
+    ViewData["Title"] = "Phiếu kiểm kê " + r.VoucherCode;
+}
+<div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print"><button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
+<section class="card">
+    <h2 class="card-title">Thông tin kiểm kê <span class="badge @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>
+    <div class="form-grid">
+        <div><strong>Số phiếu:</strong> @r.VoucherCode</div><div><strong>Ngày kiểm kê:</strong> @r.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</div>
+        <div><strong>Người thực hiện:</strong> @r.CreatorName (@r.CreatorId)</div><div><strong>Người xác nhận:</strong> @(r.ConfirmedBy ?? "—")</div>
+        <div><strong>Ngày xác nhận:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Ghi chú:</strong> @(r.Note ?? "—")</div>
+    </div>
+    @if (Model.CanConfirm)
+    {
+        <form class="no-print form-actions" asp-action="Confirm" asp-route-code="@r.VoucherCode" method="post" onsubmit="return confirm('Xác nhận phiếu kiểm kê? Thao tác này không thay đổi tồn kho.');">
+            @Html.AntiForgeryToken()
+            <button class="btn btn-primary" type="submit">Xác nhận kiểm kê</button>
+        </form>
+    }
+</section>
+<section class="card"><h2 class="card-title">Chi tiết kiểm kê</h2>
+    <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>ĐVT</th><th>Tồn hệ thống</th><th>Tồn thực tế</th><th>Chênh lệch</th><th>Lý do chênh lệch</th></tr></thead><tbody>
+        @for (var i = 0; i < r.Lines.Count; i++)
+        {
+            var l = r.Lines[i];
+            <tr><td>@(i + 1)</td><td>@l.ProductName <span class="muted code-mono">(@l.ProductId)</span></td><td>@l.UnitName</td><td class="text-right">@Qty(l.SystemQuantity)</td><td class="text-right">@Qty(l.ActualQuantity)</td><td class="text-right">@Qty(l.Difference)</td><td>@(l.Reason ?? "—")</td></tr>
+        }
+    </tbody></table></div>
+</section>

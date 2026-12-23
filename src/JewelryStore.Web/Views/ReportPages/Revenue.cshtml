@@ -1,0 +1,48 @@
+@model RevenuePage
+@using System.Globalization
+@using JewelryStore.Web.Services.Reports
+@using JewelryStore.Web.Models.Enums
+@{
+    ViewData["Title"] = "Báo cáo doanh thu";
+    var vn = CultureInfo.GetCultureInfo("vi-VN");
+    string Money(decimal value) => value.ToString("N2", vn) + " đ";
+}
+<div class="page-header"><div><h1>Báo cáo doanh thu</h1><p class="page-subtitle">BM14 — Doanh thu bán hàng và thực thu dịch vụ theo tháng.</p></div>@if (Model.Report is not null) { <button class="btn btn-outline no-print" type="button" onclick="window.print()">In báo cáo</button> }</div>
+<section class="card no-print">
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    <form asp-action="Revenue" method="get" class="filter-bar">
+        <div class="form-group"><label for="year-month">Tháng báo cáo <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@Model.YearMonth" required /></div>
+        <button type="submit" class="btn btn-primary">Xem báo cáo</button>
+    </form>
+</section>
+@if (Model.Report is { } r)
+{
+    <section class="card">
+        <h2 class="card-title">Tháng @r.YearMonth <span class="badge @(r.IsSnapshot ? "badge-success" : "badge-warning")">@(r.Status == AccountingPeriodStatus.Locked ? "Đã khóa" : r.IsSnapshot ? "Đã chốt" : "Mở")</span></h2>
+        <p class="muted">@(r.IsSnapshot ? "Đọc số liệu đã cố định khi chốt kỳ." : "Số liệu đang cập nhật theo giao dịch thực tế.")</p>
+        <div class="form-grid">
+            <div><strong>Doanh thu bán hàng</strong><p id="sales-revenue-total">@Money(r.SalesTotal)</p></div>
+            <div><strong>Doanh thu dịch vụ</strong><p id="service-revenue-total">@Money(r.ServiceTotal)</p></div>
+            <div><strong>Tổng doanh thu</strong><p id="combined-revenue-total">@Money(r.Total)</p></div>
+        </div>
+        <div class="header-actions-group no-print"><a class="btn btn-outline" asp-controller="InventoryReports" asp-action="Index" asp-route-yearMonth="@r.YearMonth">Xem tồn kho cùng kỳ</a><a class="btn btn-outline" asp-action="Period" asp-route-yearMonth="@r.YearMonth">Quản lý kỳ kế toán</a></div>
+    </section>
+    @foreach (var group in new[] { (Title: "1. Doanh thu bán hàng", Rows: r.Sales, Total: r.SalesTotal), (Title: "2. Doanh thu dịch vụ", Rows: r.Services, Total: r.ServiceTotal) })
+    {
+        <section class="card">
+            <h2 class="card-title">@group.Title</h2>
+            @if (group.Rows.Count == 0) { <p class="muted">Không có giao dịch phát sinh trong tháng.</p> }
+            else
+            {
+                <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Ngày</th><th class="text-right">Số giao dịch</th><th class="text-right">Doanh thu</th><th class="text-right">Tỷ lệ (%)</th></tr></thead><tbody>
+                @for (var i = 0; i < group.Rows.Count; i++)
+                {
+                    var row = group.Rows[i];
+                    <tr><td>@(i + 1)</td><td>@row.Date.ToString("dd/MM/yyyy", vn)</td><td class="text-right">@row.Count</td><td class="text-right">@Money(row.Revenue)</td><td class="text-right">@row.SharePercent.ToString("0.00", vn)%</td></tr>
+                }
+                </tbody><tfoot><tr><th colspan="2">Tổng cộng</th><th class="text-right">@group.Rows.Sum(x => x.Count)</th><th class="text-right">@Money(group.Total)</th><th>—</th></tr></tfoot></table></div>
+            }
+        </section>
+    }
+    <p class="muted">Doanh thu dịch vụ tính theo từng chứng từ thực thu, không tính khoản chưa thu. Tỷ lệ mỗi ngày được tính trên tổng doanh thu của nhóm tương ứng trong tháng; có thể chênh lệch tổng tỷ lệ do làm tròn.</p>
+}

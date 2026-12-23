@@ -1,0 +1,42 @@
+@model PeriodPage
+@using System.Globalization
+@{
+    ViewData["Title"] = "Kỳ kế toán";
+    var vn = CultureInfo.GetCultureInfo("vi-VN");
+}
+<div class="page-header"><div><h1>Kỳ kế toán</h1><p class="page-subtitle">Chốt và khóa số liệu tồn kho, doanh thu theo tháng. Chỉ quản lý được thực hiện.</p></div></div>
+<section class="card">
+    <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+    <form asp-action="Period" method="get" class="filter-bar">
+        <div class="form-group"><label for="year-month">Tháng kế toán <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@Model.YearMonth" required /></div><button type="submit" class="btn btn-primary">Xem kỳ</button>
+    </form>
+</section>
+@if (Model.Period is { } p)
+{
+    <section class="card">
+        <h2 class="card-title">Kỳ @Model.YearMonth <span class="badge @(p.Status == "Mở" ? "badge-warning" : "badge-success")">@p.Status</span></h2>
+        <div class="form-grid">
+            <div><strong>Người chốt:</strong> @(p.ClosedBy ?? "—")</div><div><strong>Ngày chốt:</strong> @(p.ClosedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div>
+            <div><strong>Ngày khóa:</strong> @(p.LockedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Ghi chú:</strong> @(p.Note ?? "—")</div>
+        </div>
+        <div class="header-actions-group"><a class="btn btn-outline" asp-controller="InventoryReports" asp-action="Index" asp-route-yearMonth="@Model.YearMonth">Xem báo cáo tồn kho</a><a class="btn btn-outline" asp-action="Revenue" asp-route-yearMonth="@Model.YearMonth">Xem báo cáo doanh thu</a></div>
+        @if (p.Status == "Đã khóa") { <p class="muted">Kỳ đã khóa; số liệu đã chốt được giữ nguyên. Không có thao tác mở lại.</p> }
+        else if (Model.IsFuture) { <p class="muted">Không chốt hoặc khóa kỳ tương lai.</p> }
+        else if (p.Status is "Mở" or "Đã chốt")
+        {
+            var closing = p.Status == "Mở";
+            var target = closing ? "Đã chốt" : "Đã khóa";
+            <hr />
+            <h3>@(closing ? "Chốt kỳ" : "Khóa kỳ đã chốt")</h3>
+            <p class="alert alert-warning">@(closing ? "Chốt sẽ lưu cố định cả tồn kho và doanh thu, đồng thời ngăn giao dịch thay đổi số liệu kỳ này. Hãy đối chiếu trước khi chốt." : "Khóa giữ nguyên số liệu đã chốt và ghi ngày khóa. Không thể mở lại kỳ.")</p>
+            <form asp-action="ChangePeriod" method="post">
+                @Html.AntiForgeryToken()
+                <input name="yearMonth" type="hidden" value="@Model.YearMonth" />
+                <input name="targetStatus" type="hidden" value="@target" />
+                <div class="form-group"><label for="period-reason">Ghi chú</label><input id="period-reason" name="reason" maxlength="255" /></div>
+                <div class="form-group"><label><input name="confirm" type="checkbox" value="true" required /> Tôi đã đối chiếu số liệu và xác nhận thao tác không thể hoàn tác. <span class="req">*</span></label></div>
+                <div class="form-actions"><button class="btn btn-primary" type="submit">@(closing ? "Chốt kỳ" : "Khóa kỳ")</button></div>
+            </form>
+        }
+    </section>
+}
