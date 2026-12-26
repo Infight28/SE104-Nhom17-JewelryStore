@@ -11,12 +11,12 @@ Tích hợp phần Đức Bảo từ `feature/backend-services-ducbao` vào `dev
 - Giao từng dòng quyết định trạng thái toàn phiếu. Chuyển ngược cần `CoQuyenChuyenNguoc = 1` và lý do; quản lý không tự có quyền này. Thay trạng thái và thêm lịch sử trong cùng giao dịch; đã giao không đồng nghĩa đã thu đủ.
 - Thu tiền/giao trả cho phiếu cũ được ghi theo kỳ hiện tại đang mở, giữ nguyên giá, trả trước và số liệu tài chính kỳ cũ. Không nhận ngày thao tác hồi tố. Đây là sự kiện mới, không mở lại chứng từ tài chính đã chốt.
 - Kiểm kê lưu tồn hệ thống tại thời điểm lập, tồn thực tế đúng đơn vị và lý do khi có chênh lệch. Quản lý khác người kiểm kê xác nhận đúng một lần; không có trạng thái từ chối. Lập/xác nhận không cập nhật tồn kho.
-- Chốt kỳ lưu tồn kho và doanh thu bán/dịch vụ cùng giao dịch. Dịch vụ tính theo ngày và số lần thực thu. Báo cáo kỳ đã chốt/khóa đọc số liệu đã lưu. Không chốt kỳ tương lai, không chốt lùi trước kỳ đã chốt sau đó; kỳ đã chốt chỉ chuyển sang đã khóa. Chưa có nghiệp vụ mở lại kỳ trong hợp đồng V6.
+- Chốt kỳ lưu tồn kho và doanh thu bán/dịch vụ cùng giao dịch. Dịch vụ tính theo ngày và số lần thực thu. Báo cáo kỳ đã chốt/khóa đọc số liệu đã lưu. Không chốt kỳ tương lai, không chốt lùi trước kỳ đã chốt sau đó, không bỏ qua tháng trước còn giao dịch chưa chốt, không chốt khi còn phiếu kiểm kê chờ xác nhận hoặc phiếu mua chờ duyệt; kỳ đã chốt chỉ chuyển sang đã khóa. Chưa có nghiệp vụ mở lại kỳ trong hợp đồng V6.
 - Thay đơn giá dịch vụ/tỷ lệ trả trước ghi nhật ký giá trị cũ/mới; không sửa phiếu lịch sử. Không đổi schema, nhập tồn thủ công hoặc thêm bảng nghiệp vụ riêng.
 
 ## API để Frontend nối vào
 
-Mọi route dưới `/api/v1`. Phản hồi thống nhất `{ succeeded, message, data }`; lỗi dữ liệu 400, chưa đăng nhập 401, không đủ quyền 403, không tìm thấy 404, trùng/xung đột 409.
+Mọi route dưới `/api/v1`. Phản hồi thống nhất `{ succeeded, message, data }`; lỗi dữ liệu 400, chưa đăng nhập 401, không đủ quyền 403, không tìm thấy 404, trùng/xung đột 409. Khi lỗi có thêm `errors` (danh sách chuỗi); nội dung gửi lên thiếu trường hoặc sai kiểu thì `errors` chỉ ra trường bị lỗi (chi tiết kỹ thuật bằng tiếng Anh).
 
 | Phần | Route và thao tác |
 |---|---|
@@ -29,6 +29,10 @@ Mọi route dưới `/api/v1`. Phản hồi thống nhất `{ succeeded, message
 | Kiểm kê | `GET/POST stocktakes`; `GET stocktakes/new-code`; `GET stocktakes/{id}`; `POST stocktakes/{id}/confirm` |
 | Kỳ kế toán | `GET accounting-periods/{year}/{month}`; `POST .../status` với `targetStatus` = `Đã chốt` hoặc `Đã khóa` |
 | Doanh thu dịch vụ | `GET reports/service-revenue?yearMonth=2026-12` (bỏ tháng để dùng tháng hiện tại) |
+
+Bắt buộc gửi đủ, thiếu trả 400: `basicPrice` (thêm/sửa dịch vụ), `isActive` (sửa dịch vụ), `minimumPrepaymentRatio`, `actualQuantity` của từng dòng kiểm kê.
+
+Trên biểu mẫu web, số tiền dịch vụ gõ `100.000` được hiểu là một trăm nghìn. Tồn thực tế gõ `1.500` bị từ chối vì không rõ là 1500 hay 1,5. API JSON vẫn nhận số như cũ.
 
 Lấy mã một lần khi mở biểu mẫu và giữ nguyên nếu gửi lại: `voucherCode`, `initialPaymentCode` khi có trả trước, `paymentCode` cho lần thu thêm. Tên/SDT/mã phiếu và khoảng ngày dùng trong `ServiceOrderFilterRequest`; `progressStatus` là `Chưa hoàn thành` hoặc `Hoàn thành`. Không gửi các trường duyệt/hủy, trạng thái đầu phiếu hoặc phân bổ tiền thu theo dòng từ DTO cũ.
 

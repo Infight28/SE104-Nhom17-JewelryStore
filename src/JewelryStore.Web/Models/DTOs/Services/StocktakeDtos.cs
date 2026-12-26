@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace JewelryStore.Web.Models.DTOs.Services;
 
 public sealed class StocktakeLineRequest
 {
     [Required, MaxLength(20)] public string ProductId { get; set; } = string.Empty;
-    public decimal ActualQuantity { get; set; }
+    [JsonRequired] public decimal ActualQuantity { get; set; }
     [MaxLength(255)] public string? Reason { get; set; }
 }
 

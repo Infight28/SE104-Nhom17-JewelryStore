@@ -277,8 +277,11 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         }
         if (kind is not ("products" or "types" or "services")) return 0m;
         // Accept one decimal separator, no grouping or exponent. Client and server agree across locales.
+        // Riêng đơn giá dịch vụ nhận cả "100.000" như các biểu mẫu dịch vụ.
         var raw = (input.Amount ?? "").Trim().Replace(',', '.');
-        if (raw.Length > 32 || !decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
+        var amount = 0m;
+        if (kind == "services" ? !TypedNumber.TryParse(input.Amount, 2, MaxMoney, out amount)
+            : raw.Length > 32 || !decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount)
             || amount < 0 || amount > (kind == "types" ? MaxProfitPercent : MaxMoney)
             || Math.Round(amount, kind == "types" ? 4 : 2) != amount)
         {

@@ -38,7 +38,7 @@
             }
             </tbody>
         </table></div>
-        <p class="muted">Tồn thực tế có thể bằng 0; số lượng theo đơn vị tính, tối đa 3 chữ số thập phân. Chênh lệch = tồn thực tế − tồn hệ thống. Tồn hệ thống được đọc lại khi lưu; nếu đã thay đổi, hãy kiểm tra số liệu và lý do trước khi gửi lại.</p>
+        <p class="muted">Tồn thực tế có thể bằng 0; số lượng theo đơn vị tính, tối đa 3 chữ số thập phân (viết 1500 hoặc 1,5; không viết 1.500). Chênh lệch = tồn thực tế − tồn hệ thống. Tồn hệ thống được đọc lại khi lưu; nếu đã thay đổi, hãy kiểm tra số liệu và lý do trước khi gửi lại.</p>
         <p id="stocktake-preview-message" class="muted" aria-live="polite"></p>
         <div class="form-actions"><a class="btn btn-outline" asp-action="Index">Đóng</a><button type="submit" class="btn btn-primary" disabled="@(!Model.PeriodOpen || Model.Products.Count == 0)">Lưu phiếu chờ xác nhận</button></div>
     </section>

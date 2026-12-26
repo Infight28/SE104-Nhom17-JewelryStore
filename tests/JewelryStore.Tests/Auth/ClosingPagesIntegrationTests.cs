@@ -113,7 +113,7 @@ public sealed class ClosingPagesIntegrationTests
         var old = Fields(factory, code, "0");
         old["Input.StocktakeDate"] = factory.Database.Clock.Today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var cases = new[] { (Fields(factory, code, "-1"), "không âm"), (Fields(factory, code, "0.5", "Le chiec"), "đơn vị"),
-            (Fields(factory, code, "1"), "lý do"), (Fields(factory, code, "0.0001"), "3 chữ số"), (duplicate, "lặp"), (old, "hồi tố") };
+            (Fields(factory, code, "1"), "lý do"), (Fields(factory, code, "0.0001"), "3 chữ số"), (Fields(factory, code, "1.500", "Kiem lai"), "không viết 1.500"), (duplicate, "lặp"), (old, "hồi tố") };
         foreach (var (fields, message) in cases)
         {
             var response = await AuthHttp.PostFormAsync(kho, Stocktake + "/create", fields, Stocktake + "/create");
@@ -139,8 +139,12 @@ public sealed class ClosingPagesIntegrationTests
         const string code = "KK_PENDING_UI";
         AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(kho, Stocktake + "/create", Fields(factory, code, "0"), Stocktake + "/create"));
         AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, Period, Transition("Đã chốt"), PeriodMonth));
+        Assert.Contains(code, Decode(await manager.GetStringAsync(PeriodMonth)));
         var db = factory.Database.OpenContext();
-        Assert.Equal("Đã chốt", await db.KyKeToans.AsNoTracking().Select(x => x.TrangThai).SingleAsync());
+        Assert.Equal(0, await db.KyKeToans.CountAsync());
+        // Kỳ có phiếu chờ không chốt được nữa; ghi thẳng để giả lập dữ liệu đã chốt từ trước.
+        db.KyKeToans.Add(new() { Nam = 2026, Thang = 12, TrangThai = "Đã chốt", MaNV_Chot = "QL_TEST", NgayChot = new(2026, 12, 21, 16, 0, 0) });
+        await db.SaveChangesAsync();
         Assert.Contains("Kỳ hiện tại đã chốt hoặc khóa", Decode(await kho.GetStringAsync(Stocktake + "/create")));
         var rejected = await AuthHttp.PostFormAsync(kho, Stocktake + "/create", Fields(factory, "KK_AFTER_CLOSE", "0"), Stocktake + "/create");
         Assert.Contains("chốt hoặc khóa", await AuthHttp.FormErrorAsync(rejected));

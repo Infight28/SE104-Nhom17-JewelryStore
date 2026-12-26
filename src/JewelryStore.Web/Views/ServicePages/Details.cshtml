@@ -72,7 +72,7 @@
             <div class="form-grid">
                 <div class="form-group"><label for="payment-code">Mã phiếu thu</label><input id="payment-code" name="Payment.PaymentCode" value="@Model.Payment.PaymentCode" readonly /></div>
                 <div class="form-group"><label for="payment-date">Ngày thu</label><input id="payment-date" name="Payment.PaymentDate" type="date" value="@Model.Payment.PaymentDate" readonly /></div>
-                <div class="form-group"><label for="payment-amount">Số tiền thu thêm (đ) <span class="req">*</span></label><input id="payment-amount" name="Payment.Amount" value="@Model.Payment.Amount" inputmode="decimal" maxlength="32" required /><span class="muted">Tối đa @Money(o.TotalRemaining)</span></div>
+                <div class="form-group"><label for="payment-amount">Số tiền thu thêm (đ) <span class="req">*</span></label><input id="payment-amount" name="Payment.Amount" value="@Model.Payment.Amount" inputmode="decimal" maxlength="32" required /><span class="muted">Tối đa @Money(o.TotalRemaining). Gõ 100000 hoặc 100.000 đều được.</span></div>
                 <div class="form-group"><label for="payment-method">Hình thức thanh toán <span class="req">*</span></label><select id="payment-method" name="Payment.PaymentMethod" required><option value="Tiền mặt" selected="@(Model.Payment.PaymentMethod == "Tiền mặt")">Tiền mặt</option><option value="Chuyển khoản" selected="@(Model.Payment.PaymentMethod == "Chuyển khoản")">Chuyển khoản</option></select></div>
                 <div class="form-group"><label for="payment-note">Ghi chú</label><textarea id="payment-note" name="Payment.Note" maxlength="255" rows="2">@Model.Payment.Note</textarea></div>
             </div>

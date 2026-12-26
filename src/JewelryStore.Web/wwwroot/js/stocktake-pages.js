@@ -12,6 +12,12 @@
     const result = BigInt(match[1]) * 1000n + BigInt((match[2] || '').padEnd(3, '0'));
     return result <= 999999999999999999n ? result : null;
   }
+  // Số người dùng gõ, cùng quy tắc với TypedNumber.cs: "1.500" không rõ là 1500 hay 1,5 nên không nhận. Không dùng cho data-stock.
+  function typed(text) {
+    const raw = text.trim();
+    if (/^[1-9]\d{0,2}\.\d{3}$/.test(raw)) return '';
+    return /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replaceAll('.', '') : raw;
+  }
   function fmt(amount) {
     const negative = amount < 0n;
     const a = negative ? -amount : amount;
@@ -31,7 +37,7 @@
       display('number', String(index + 1));
       const option = product.selectedOptions[0];
       const stock = option && product.value ? milli(option.dataset.stock) : null;
-      const qty = milli(actual.value);
+      const qty = milli(typed(actual.value));
       const chosen = !!product.value;
       const duplicate = chosen && seen.has(product.value);
       if (chosen) seen.add(product.value);
@@ -41,8 +47,9 @@
       display('stock', stock === null ? '—' : fmt(stock));
       const emptyQty = actual.value.trim() === '';
       const invalidQty = !emptyQty && (qty === null || (chosen && option.dataset.decimal !== 'true' && qty % 1000n !== 0n));
-      actual.setCustomValidity(emptyQty ? 'Vui lòng nhập tồn thực tế.' : invalidQty ? 'Tồn thực tế phải không âm, phù hợp đơn vị tính.' : '');
-      if (invalidQty) errors.push(`Dòng ${index + 1}: số lượng không hợp lệ.`);
+      const hint = qty === null ? ' Viết 1500 hoặc 1,5, không viết 1.500.' : '';
+      actual.setCustomValidity(emptyQty ? 'Vui lòng nhập tồn thực tế.' : invalidQty ? 'Tồn thực tế phải không âm, phù hợp đơn vị tính.' + hint : '');
+      if (invalidQty) errors.push(`Dòng ${index + 1}: số lượng không hợp lệ.${hint}`);
       const diff = stock !== null && qty !== null ? qty - stock : null;
       display('difference', diff === null ? '—' : fmt(diff));
       reason.required = diff !== null && diff !== 0n;

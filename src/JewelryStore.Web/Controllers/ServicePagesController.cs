@@ -117,7 +117,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         if (!ValidationHelpers.IsVoucherCodeValid(input.PaymentCode, "TD"))
             ModelState.AddModelError("", "Mã phiếu thu không hợp lệ. Hãy mở lại chi tiết phiếu.");
         if (!TryMoney(input.Amount, out var amount) || amount <= 0m)
-            ModelState.AddModelError("", "Số tiền thu phải dương, tối đa hai chữ số thập phân.");
+            ModelState.AddModelError("", "Số tiền thu phải dương, tối đa hai chữ số thập phân. Ví dụ: 100000 hoặc 100.000.");
         if (!ValidMethod(input.PaymentMethod)) ModelState.AddModelError("", "Phương thức thanh toán không hợp lệ.");
         if (input.Note?.Length > 255) ModelState.AddModelError("", "Ghi chú thu tiền tối đa 255 ký tự.");
         if (ModelState.IsValid)
@@ -261,14 +261,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         ModelState.AddModelError("", label + " không hợp lệ."); return null;
     }
 
-    private static bool TryMoney(string? value, out decimal amount)
-    {
-        amount = 0m;
-        var text = (value ?? "").Trim().Replace(',', '.');
-        if (text.Length == 0 || text.Length > 32 || !text.All(c => char.IsAsciiDigit(c) || c == '.')) return false;
-        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, Invariant, out amount)
-            && amount >= 0m && amount <= MaxMoney && decimal.Round(amount, 2) == amount;
-    }
+    private static bool TryMoney(string? value, out decimal amount) => TypedNumber.TryParse(value, 2, MaxMoney, out amount);
 
     private static bool ValidMethod(string? method) => method is "Tiền mặt" or "Chuyển khoản";
 

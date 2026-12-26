@@ -67,8 +67,8 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
             var id = (l.ProductId ?? "").Trim();
             if (id.Length is 0 or > 20 || !seen.Add(id))
                 ModelState.AddModelError("", $"Dòng {i + 1}: chọn mã sản phẩm hợp lệ, không được lặp.");
-            if (!TryQuantity(l.ActualQuantity, out var quantity))
-                ModelState.AddModelError("", $"Dòng {i + 1}: tồn thực tế phải không âm và có tối đa 3 chữ số thập phân.");
+            if (!TypedNumber.TryParse(l.ActualQuantity, 3, MaxQuantity, out var quantity))
+                ModelState.AddModelError("", $"Dòng {i + 1}: tồn thực tế phải không âm và có tối đa 3 chữ số thập phân; viết 1500 hoặc 1,5, không viết 1.500.");
             if (l.Reason?.Trim().Length > 255) ModelState.AddModelError("", $"Dòng {i + 1}: lý do tối đa 255 ký tự.");
             lines.Add(new() { ProductId = id, ActualQuantity = quantity, Reason = l.Reason });
         }
@@ -134,15 +134,6 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
         var products = await inventory.SearchStockAsync(null, ct);
         return View("Editor", new StocktakeEditorPage(input, products,
             !await periodLock.IsDateLockedAsync(clock.Today, ct), Today));
-    }
-
-    private static bool TryQuantity(string? input, out decimal amount)
-    {
-        amount = 0m;
-        var raw = (input ?? "").Trim().Replace(',', '.');
-        return raw.Length is > 0 and <= 32 && raw.All(c => char.IsAsciiDigit(c) || c == '.')
-            && decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, Invariant, out amount)
-            && amount >= 0m && amount <= MaxQuantity && decimal.Round(amount, 3) == amount;
     }
 
     private void AddErrors(ServiceResult result)

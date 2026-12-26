@@ -23,7 +23,8 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
             filter.ProgressStatus is not (ServiceOrderRules.Completed or ServiceOrderRules.InProgress))
             return ServiceResult<IReadOnlyList<ServiceOrderDto>>.Validation("Tình trạng phiếu dịch vụ không hợp lệ.");
 
-        var query = ServiceOrderRules.OrderQuery(db);
+        // Tách truy vấn: ghép dòng, lịch sử và lần thu trong một SQL nhân số dòng trả về khi danh sách dài.
+        var query = ServiceOrderRules.OrderQuery(db).AsSplitQuery();
         if (filter?.FromDate is { } from) query = query.Where(x => x.NgayLap >= from.ToDateTime(TimeOnly.MinValue));
         if (filter?.ToDate is { } to && to < DateOnly.MaxValue)
         {
@@ -33,7 +34,9 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
         if (!string.IsNullOrWhiteSpace(filter?.Query))
         {
             var term = filter.Query.Trim();
-            query = query.Where(x => x.SoPhieuDV.Contains(term) || x.TenKhachHang.Contains(term) || x.SoDienThoai.Contains(term));
+            // Có chữ thì là mã phiếu hoặc tên, không lấy phần số của nó để so với số điện thoại.
+            var phone = term.Any(char.IsLetter) ? "" : ValidationHelpers.NormalizePhone(term);
+            query = query.Where(x => x.SoPhieuDV.Contains(term) || x.TenKhachHang.Contains(term) || (phone != "" && x.SoDienThoai.Contains(phone)));
         }
         if (filter?.ProgressStatus == ServiceOrderRules.Completed)
             query = query.Where(x => x.ChiTiets.Any() && x.ChiTiets.All(l => l.TinhTrang == ServiceOrderRules.Delivered));
