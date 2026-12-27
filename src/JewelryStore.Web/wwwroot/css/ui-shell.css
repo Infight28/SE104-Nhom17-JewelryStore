@@ -72,7 +72,7 @@
   .table { width: 100%; min-width: 0 !important; }
   .table thead { display: table-header-group; }
   .table th, .table td { overflow-wrap: break-word; word-break: normal; white-space: normal !important; padding: 5px 6px !important; }
-  .table th:first-child, .table td:first-child { white-space: nowrap !important; width: 38px; text-align: center; }
+  .table th:first-child:not([colspan]), .table td:first-child:not([colspan]) { white-space: nowrap !important; width: 38px; text-align: center; }
   .table .code-mono { overflow-wrap: anywhere; }
   .table .print-nowrap { white-space: nowrap !important; }
   .print-table { font-size: 8pt; table-layout: fixed; }

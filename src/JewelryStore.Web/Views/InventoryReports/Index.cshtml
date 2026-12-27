@@ -51,6 +51,7 @@
             <span class="card-title-left">Báo cáo tồn kho — tháng @monthLabel</span>
             <span class="badge no-print @(report.IsSnapshot ? "badge-success" : "badge-warning")">@statusLabel</span>
         </h2>
+        <p class="print-only"><strong>Trạng thái:</strong> @statusLabel.</p>
         <p class="muted no-print">@(report.IsSnapshot ? "Số liệu đã được cố định khi chốt kỳ." : "Số liệu có thể thay đổi khi phát sinh giao dịch trong tháng.")</p>
         @if (report.Rows.Count == 0)
         { <p>Chưa có số liệu tồn kho cho tháng này. Bạn có thể chọn tháng khác để xem báo cáo.</p> }

@@ -20,6 +20,7 @@
 {
     <section class="card">
         <h2 class="card-title">Tháng @(r.YearMonth.Substring(5, 2))/@(r.YearMonth.Substring(0, 4)) <span class="badge no-print @(r.IsSnapshot ? "badge-success" : "badge-warning")">@(r.Status == AccountingPeriodStatus.Locked ? "Đã khóa" : r.IsSnapshot ? "Đã chốt" : "Mở")</span></h2>
+        <p class="print-only"><strong>Trạng thái:</strong> @(r.Status == AccountingPeriodStatus.Locked ? "Số liệu đã khóa" : r.IsSnapshot ? "Số liệu đã chốt" : "Số liệu đang cập nhật").</p>
         <p class="muted no-print">@(r.IsSnapshot ? "Đọc số liệu đã cố định khi chốt kỳ." : "Số liệu đang cập nhật theo giao dịch thực tế.")</p>
         <div class="revenue-summary-grid">
             <div class="revenue-summary-card"><strong>Doanh thu bán hàng</strong><p id="sales-revenue-total">@Money(r.SalesTotal)</p></div>
