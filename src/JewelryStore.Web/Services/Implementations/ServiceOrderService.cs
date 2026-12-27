@@ -1,3 +1,4 @@
+using System.Globalization;
 using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Services;
@@ -220,7 +221,10 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
                     return ServiceResult<List<CtPhieuDichVu>>.Validation("Tổng giá trị phiếu vượt giới hạn tiền tệ.");
                 var minimumPrepaid = decimal.Ceiling(ratio * lineTotal * 100m) / 100m;
                 if (prepaid < minimumPrepaid || prepaid > lineTotal)
-                    return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: trả trước phải từ {minimumPrepaid:0.00} đến {lineTotal:0.00}.");
+                {
+                    var vn = CultureInfo.GetCultureInfo("vi-VN");
+                    return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: trả trước phải từ {minimumPrepaid.ToString("N2", vn)} đ đến {lineTotal.ToString("N2", vn)} đ.");
+                }
             }
             catch (OverflowException)
             {

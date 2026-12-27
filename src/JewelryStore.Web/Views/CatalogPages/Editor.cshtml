@@ -10,9 +10,9 @@
 </div>
 <section class="card" style="max-width:850px;">
     <h2 class="card-title">Thông tin @Model.Title.ToLowerInvariant()</h2>
-    <form method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id">
+    <form method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-id="@Model.Id" novalidate>
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert"></div>
         <div class="form-grid">
             @if (Model.IsEdit)
             {
@@ -20,7 +20,7 @@
             }
             else if (Model.Kind == "services")
             {
-                <div class="form-group"><label asp-for="Input.Code">Mã dịch vụ <span class="req">*</span></label><input asp-for="Input.Code" required maxlength="20" pattern="[A-Za-z0-9_\-]+" /><span asp-validation-for="Input.Code" class="field-validation-error"></span></div>
+                <div class="form-group"><label asp-for="Input.Code">Mã dịch vụ <span class="req">*</span></label><input asp-for="Input.Code" required maxlength="20" pattern="[A-Za-z0-9_\-]+" /><small class="muted">Chỉ gồm chữ không dấu, số, gạch ngang (-) hoặc gạch dưới (_).</small><span asp-validation-for="Input.Code" class="field-validation-error"></span></div>
             }
             else
             {

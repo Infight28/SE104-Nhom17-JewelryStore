@@ -7,7 +7,7 @@
     var code = Model.Input.VoucherCode;
 }
 <div class="page-header"><div><h1>@title</h1><p class="page-subtitle">@(Model.IsPurchase ? "Phiếu được ghi nhận ở trạng thái Chờ duyệt; quản lý duyệt thì tồn kho mới tăng." : "Phiếu bán có hiệu lực khi lưu và thanh toán đủ; không cần duyệt.")</p></div><a class="btn btn-outline" asp-action="Index" asp-route-kind="@Model.Kind">Quay lại danh sách</a></div>
-<form id="voucher-form" method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-code="@(Model.IsEdit ? code : null)" data-purchase="@(Model.IsPurchase ? "true" : "false")">
+<form id="voucher-form" method="post" asp-action="@action" asp-route-kind="@Model.Kind" asp-route-code="@(Model.IsEdit ? code : null)" data-purchase="@(Model.IsPurchase ? "true" : "false")" novalidate>
     @Html.AntiForgeryToken()
     <section class="card">
         <h2 class="card-title">Thông tin phiếu</h2>
@@ -27,7 +27,7 @@
         </div>
     </section>
     <section class="card">
-        <div class="page-header"><h2 class="card-title">Chi tiết sản phẩm <span class="req">*</span></h2><button id="add-voucher-line" class="btn btn-outline btn-sm" type="button">+ Thêm dòng sản phẩm</button></div>
+        <h2 class="card-title"><span class="card-title-left">Chi tiết sản phẩm <span class="req">*</span></span><button id="add-voucher-line" class="btn btn-outline btn-sm" type="button">+ Thêm dòng sản phẩm</button></h2>
         <div class="table-wrap"><table class="table">
             <thead><tr><th>Sản phẩm <span class="req">*</span></th><th>Loại sản phẩm</th><th>ĐVT</th>@if (!Model.IsPurchase) { <th>Tồn hiện tại</th> }<th>Số lượng <span class="req">*</span></th><th>Đơn giá (đ) @if (Model.IsPurchase) { <span class="req">*</span> }</th><th>Thành tiền (đ)</th><th>Thao tác</th></tr></thead>
             <tbody id="voucher-lines">
@@ -50,7 +50,7 @@
         @if (!Model.IsPurchase)
         {
             <div class="form-grid">
-                <div class="form-group"><label for="received-amount">Số tiền nhận (đ) <span class="req">*</span></label><input id="received-amount" name="Input.ReceivedAmount" type="text" inputmode="decimal" maxlength="32" value="@Model.Input.ReceivedAmount" required /><button class="btn btn-outline btn-sm" type="button" id="fill-total">Nhận đúng tổng tiền</button></div>
+                <div class="form-group"><label for="received-amount">Số tiền nhận (đ) <span class="req">*</span></label><input id="received-amount" name="Input.ReceivedAmount" type="text" inputmode="decimal" maxlength="32" value="@Model.Input.ReceivedAmount" required /><button class="btn btn-outline btn-sm btn-inline-action" type="button" id="fill-total">Nhận đúng tổng tiền</button></div>
                 <div class="form-group"><label>Tiền thừa dự kiến</label><p><strong id="voucher-change">—</strong> đ</p></div>
             </div>
             <p class="muted">Giá và tồn kho sẽ được kiểm tra lại khi lưu. Tiền mặt phải nhận đủ; chuyển khoản phải đúng tổng tiền.</p>

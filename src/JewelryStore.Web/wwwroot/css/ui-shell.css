@@ -41,21 +41,46 @@
 .advanced-filters { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 12px 0; }
 .advanced-filters > summary { cursor: pointer; font-weight: 600; color: var(--gold-700); }
 .advanced-filters[open] > summary { margin-bottom: 12px; }
+.detail-meta { margin-bottom: 16px; }
+.detail-summary { margin-top: 14px; }
+.detail-actions { margin-top: 16px; }
+.filter-bar-plain { background: transparent; border: 0; padding: 0; margin-bottom: 0; }
+.money-nowrap { white-space: nowrap; }
+.btn-inline-action { align-self: flex-start; width: auto; }
+.revenue-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 16px; }
+.revenue-summary-card { background: #fbf8f1; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.revenue-summary-card strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--slate-500); margin-bottom: 6px; }
+.revenue-summary-card p { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--obsidian); font-variant-numeric: lining-nums tabular-nums; }
+.revenue-summary-card.is-total p { color: var(--gold-700); }
+@media (max-width: 780px) { .revenue-summary-grid { grid-template-columns: 1fr; } }
 .print-only { display: none !important; }
+.print-signature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.print-signature-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media print {
   .print-only { display: block !important; }
-  .print-heading { text-align: center; margin: 0 0 14px; }
-  .print-heading h1 { font-size: 17pt; margin: 5px 0; }
+  .signature-grid.print-only { display: grid !important; }
+  .print-heading { text-align: center; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1.5px solid #222; }
+  .print-heading strong { display: block; font-family: var(--font-serif); font-size: 14pt; letter-spacing: 0.04em; text-transform: uppercase; }
+  .print-heading .print-store-meta { display: block; font-size: 9pt; color: #333; margin-top: 2px; }
+  .print-heading h1 { font-size: 16pt; margin: 6px 0 2px; }
   .print-document { font-size: 10pt; color: #000; }
   .print-document p { margin: 5px 0; }
+  .revenue-summary-grid { margin: 10px 0 12px; gap: 10px; }
+  .revenue-summary-card { background: #fff !important; border: 1px solid #bbb; padding: 8px 10px; }
+  .revenue-summary-card p { font-size: 11pt; color: #000 !important; }
   .table-wrap { overflow: visible !important; }
   .table { width: 100%; min-width: 0 !important; }
   .table thead { display: table-header-group; }
-  .table th, .table td { overflow-wrap: anywhere; white-space: normal !important; padding: 5px 4px !important; }
+  .table th, .table td { overflow-wrap: break-word; word-break: normal; white-space: normal !important; padding: 5px 6px !important; }
+  .table th:first-child:not([colspan]), .table td:first-child:not([colspan]) { white-space: nowrap !important; width: 38px; text-align: center; }
+  .table .code-mono { overflow-wrap: anywhere; }
+  .table .print-nowrap { white-space: nowrap !important; }
   .print-table { font-size: 8pt; table-layout: fixed; }
   .print-table th:first-child { width: 5%; }
   .print-table th:nth-child(5) { width: 5%; }
   .print-table tr { break-inside: avoid; }
   .page-header { margin: 0 0 10px; }
   .card-title { margin-top: 8px; }
+  .signature-grid { border-top-color: #999; margin-top: 24px; }
+  .signature-box span { color: #333 !important; }
 }

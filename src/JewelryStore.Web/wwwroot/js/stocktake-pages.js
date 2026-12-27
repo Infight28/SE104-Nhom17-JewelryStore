@@ -35,12 +35,13 @@
       const chosen = !!product.value;
       const duplicate = chosen && seen.has(product.value);
       if (chosen) seen.add(product.value);
-      product.setCustomValidity(duplicate ? 'Sản phẩm đã xuất hiện trên phiếu.' : '');
+      product.setCustomValidity(!chosen ? 'Vui lòng chọn sản phẩm.' : duplicate ? 'Sản phẩm đã xuất hiện trên phiếu.' : '');
       if (duplicate) errors.push(`Dòng ${index + 1}: trùng sản phẩm.`);
       display('unit', chosen ? (option.dataset.unit || '—') : '—');
       display('stock', stock === null ? '—' : fmt(stock));
-      const invalidQty = actual.value.trim() !== '' && (qty === null || (chosen && option.dataset.decimal !== 'true' && qty % 1000n !== 0n));
-      actual.setCustomValidity(invalidQty ? 'Tồn thực tế phải không âm, phù hợp đơn vị tính.' : '');
+      const emptyQty = actual.value.trim() === '';
+      const invalidQty = !emptyQty && (qty === null || (chosen && option.dataset.decimal !== 'true' && qty % 1000n !== 0n));
+      actual.setCustomValidity(emptyQty ? 'Vui lòng nhập tồn thực tế.' : invalidQty ? 'Tồn thực tế phải không âm, phù hợp đơn vị tính.' : '');
       if (invalidQty) errors.push(`Dòng ${index + 1}: số lượng không hợp lệ.`);
       const diff = stock !== null && qty !== null ? qty - stock : null;
       display('difference', diff === null ? '—' : fmt(diff));

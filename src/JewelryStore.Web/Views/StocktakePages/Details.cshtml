@@ -2,18 +2,23 @@
 @using System.Globalization
 @{
     var r = Model.Receipt;
+    if (User.IsInRole("QuanLy") && r.ConfirmationStatus == "Chờ xác nhận")
+    {
+        ViewData["ActiveNav"] = "Approval";
+    }
     var vn = CultureInfo.GetCultureInfo("vi-VN");
     string Qty(decimal value) => value.ToString("#,0.###", vn);
     ViewData["Title"] = "Phiếu kiểm kê " + r.VoucherCode;
 }
-<div class="print-only print-heading"><strong>SevenTeen Jewellers</strong></div>
-<div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print"><button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
+<div class="print-only print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span></div>
+<div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle no-print">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print"><button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
 <section class="card">
-    <h2 class="card-title">Thông tin kiểm kê <span class="badge @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>
-    <div class="form-grid">
+    <h2 class="card-title">Thông tin kiểm kê <span class="badge no-print @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>
+    <div class="form-grid detail-meta">
         <div><strong>Số phiếu:</strong> @r.VoucherCode</div><div><strong>Ngày kiểm kê:</strong> @r.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</div>
         <div><strong>Người thực hiện:</strong> @r.CreatorName (@r.CreatorId)</div><div><strong>Người xác nhận:</strong> @(r.ConfirmedBy ?? "—")</div>
-        <div><strong>Ngày xác nhận:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Ghi chú:</strong> @(r.Note ?? "—")</div>
+        <div><strong>Ngày xác nhận:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Trạng thái:</strong> @r.ConfirmationStatus</div>
+        <div><strong>Ghi chú:</strong> @(r.Note ?? "—")</div>
     </div>
     @if (Model.CanConfirm)
     {
@@ -24,11 +29,15 @@
     }
 </section>
 <section class="card"><h2 class="card-title">Chi tiết kiểm kê</h2>
-    <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>ĐVT</th><th>Tồn hệ thống</th><th>Tồn thực tế</th><th>Chênh lệch</th><th>Lý do chênh lệch</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th class="print-nowrap">ĐVT</th><th class="text-right">Tồn hệ thống</th><th class="text-right">Tồn thực tế</th><th class="text-right">Chênh lệch</th><th>Lý do chênh lệch</th></tr></thead><tbody>
         @for (var i = 0; i < r.Lines.Count; i++)
         {
             var l = r.Lines[i];
-            <tr><td>@(i + 1)</td><td>@l.ProductName <span class="muted code-mono">(@l.ProductId)</span></td><td>@l.UnitName</td><td class="text-right">@Qty(l.SystemQuantity)</td><td class="text-right">@Qty(l.ActualQuantity)</td><td class="text-right">@Qty(l.Difference)</td><td>@(l.Reason ?? "—")</td></tr>
+            <tr><td>@(i + 1)</td><td>@l.ProductName <span class="muted code-mono">(@l.ProductId)</span></td><td class="print-nowrap">@l.UnitName</td><td class="text-right">@Qty(l.SystemQuantity)</td><td class="text-right">@Qty(l.ActualQuantity)</td><td class="text-right">@Qty(l.Difference)</td><td>@(l.Reason ?? "—")</td></tr>
         }
     </tbody></table></div>
+    <div class="signature-grid print-signature-grid cols-2 print-only">
+        <div class="signature-box"><strong>Nhân viên kiểm kê</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
+        <div class="signature-box"><strong>Quản lý xác nhận</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
+    </div>
 </section>

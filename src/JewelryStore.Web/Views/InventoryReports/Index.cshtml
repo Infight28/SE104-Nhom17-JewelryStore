@@ -25,7 +25,7 @@
 <section class="card no-print" aria-labelledby="report-filter-heading">
     <h2 id="report-filter-heading" class="card-title"><span class="card-title-left">Chọn tháng báo cáo</span></h2>
     <div asp-validation-summary="ModelOnly" role="alert"></div>
-    <form asp-controller="InventoryReports" asp-action="Index" method="get" class="filter-bar inventory-report-filter">
+    <form asp-controller="InventoryReports" asp-action="Index" method="get" class="filter-bar filter-bar-plain inventory-report-filter" novalidate>
         <div class="form-group">
             <label asp-for="YearMonth">Tháng báo cáo <span class="req" aria-hidden="true">*</span></label>
             <input asp-for="YearMonth" name="yearMonth" type="month" min="2000-01" max="2100-12" required
@@ -45,13 +45,14 @@
         AccountingPeriodStatus.Locked => "Số liệu đã khóa",
         _ => "Số liệu đang cập nhật"
     };
-    <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong></div>
+    <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span></div>
     <section class="card" aria-labelledby="inventory-report-heading">
         <h2 id="inventory-report-heading" class="card-title">
             <span class="card-title-left">Báo cáo tồn kho — tháng @monthLabel</span>
-            <span class="badge @(report.IsSnapshot ? "badge-success" : "badge-warning")">@statusLabel</span>
+            <span class="badge no-print @(report.IsSnapshot ? "badge-success" : "badge-warning")">@statusLabel</span>
         </h2>
-        <p class="muted">@(report.IsSnapshot ? "Số liệu đã được cố định khi chốt kỳ." : "Số liệu có thể thay đổi khi phát sinh giao dịch trong tháng.")</p>
+        <p class="print-only"><strong>Trạng thái:</strong> @statusLabel.</p>
+        <p class="muted no-print">@(report.IsSnapshot ? "Số liệu đã được cố định khi chốt kỳ." : "Số liệu có thể thay đổi khi phát sinh giao dịch trong tháng.")</p>
         @if (report.Rows.Count == 0)
         { <p>Chưa có số liệu tồn kho cho tháng này. Bạn có thể chọn tháng khác để xem báo cáo.</p> }
         else
@@ -63,10 +64,14 @@
                         @for (var index = 0; index < report.Rows.Count; index++)
                         {
                             var row = report.Rows[index];
-                            <tr><td class="num">@(index + 1)</td><td>@row.ProductName<br /><span class="muted code-mono">@row.ProductCode</span></td><td class="text-right">@row.OpeningQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.PurchasedQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.SoldQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.ClosingQuantity.ToString("#,0.###", vietnamese)</td><td>@row.UnitName</td></tr>
+                            <tr><td class="num">@(index + 1)</td><td>@row.ProductName<br /><span class="muted code-mono">@row.ProductCode</span></td><td class="text-right">@row.OpeningQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.PurchasedQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.SoldQuantity.ToString("#,0.###", vietnamese)</td><td class="text-right">@row.ClosingQuantity.ToString("#,0.###", vietnamese)</td><td class="print-nowrap">@row.UnitName</td></tr>
                         }
                     </tbody>
                 </table>
+            </div>
+            <div class="signature-grid print-signature-grid cols-2 print-only">
+                <div class="signature-box"><strong>Người lập báo cáo</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
+                <div class="signature-box"><strong>Quản lý cửa hàng</strong><span>(Ký, duyệt báo cáo)</span><div class="signature-space"></div></div>
             </div>
         }
     </section>

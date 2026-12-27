@@ -51,10 +51,12 @@
             const stock = scaled(option?.dataset.stock, 3, MAX_QUANTITY);
             show(row, 'type', option?.dataset.type || '—'); show(row, 'unit', option?.dataset.unit || '—');
             show(row, 'stock', option?.dataset.stock || '—'); show(row, 'price', price === null ? '—' : amount(price));
+            if (select.value && qty !== null && qty > 0n && option?.dataset.decimal !== 'true' && qty % 1000n !== 0n) {
+                problems.add(`Dòng ${i + 1}: đơn vị này không cho phép số lẻ.`);
+            }
             if (!select.value || qty === null || qty <= 0n || price === null || (purchase && price <= 0n)) {
                 complete = false; show(row, 'total', '—'); continue;
             }
-            if (option?.dataset.decimal !== 'true' && qty % 1000n !== 0n) problems.add(`Dòng ${i + 1}: đơn vị này không cho phép số lẻ.`);
             const prev = quantities.get(select.value) ?? 0n;
             quantities.set(select.value, prev + qty);
             if (purchase && prev > 0n) problems.add('Phiếu mua không được lặp sản phẩm.');
@@ -68,8 +70,11 @@
         totalText.textContent = complete ? amount(total) : '—';
         if (received) {
             const paid = scaled(received.value, 2, MAX_MONEY);
-            change.textContent = complete && paid !== null && paid >= total ? amount(paid - total) : '—';
-            if (complete && paid !== null && (paid < total || (document.getElementById('payment-method').value === 'BankTransfer' && paid !== total))) problems.add('Số tiền nhận chưa đúng điều kiện thanh toán.');
+            const isBankTransfer = document.getElementById('payment-method').value === 'BankTransfer';
+            change.textContent = complete && paid !== null && (isBankTransfer ? paid === total : paid >= total)
+                ? amount(paid - total)
+                : '—';
+            if (complete && paid !== null && (paid < total || (isBankTransfer && paid !== total))) problems.add('Số tiền nhận chưa đúng điều kiện thanh toán.');
         }
         message.textContent = [...problems].join(' ');
     }
