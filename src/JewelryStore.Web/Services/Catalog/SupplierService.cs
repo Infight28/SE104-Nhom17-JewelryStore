@@ -1,3 +1,4 @@
+using System.Data;
 using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
@@ -70,20 +71,35 @@ public sealed class SupplierService : ISupplierService
         if (!validation.Succeeded)
             return ServiceResult<SupplierDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        var codes = await _db.NhaCungCaps.Select(x => x.MaNCC).ToListAsync(cancellationToken);
-        var entity = new NhaCungCap
+        try
         {
-            MaNCC = ValidationHelpers.GenerateNextCode("NCC", codes, 3),
-            TenNCC = request.Name.Trim(),
-            DiaChi = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
-            SoDienThoai = string.IsNullOrWhiteSpace(request.Phone) ? null : ValidationHelpers.NormalizePhone(request.Phone),
-            TinhTrang = request.IsActive ? "Đang hợp tác" : "Ngừng hợp tác"
-        };
-        _db.NhaCungCaps.Add(entity);
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        return saved.Succeeded
-            ? ServiceResult<SupplierDto>.Ok(Map(entity, false), "Thêm nhà cung cấp thành công.")
-            : ServiceResult<SupplierDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var createLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:NHACUNGCAP", cancellationToken);
+            if (!createLock.Succeeded)
+                return ServiceResult<SupplierDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
+
+            var codes = await _db.NhaCungCaps.Select(x => x.MaNCC).ToListAsync(cancellationToken);
+            var entity = new NhaCungCap
+            {
+                MaNCC = ValidationHelpers.GenerateNextCode("NCC", codes, 3),
+                TenNCC = request.Name.Trim(),
+                DiaChi = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
+                SoDienThoai = string.IsNullOrWhiteSpace(request.Phone) ? null : ValidationHelpers.NormalizePhone(request.Phone),
+                TinhTrang = request.IsActive ? "Đang hợp tác" : "Ngừng hợp tác"
+            };
+            _db.NhaCungCaps.Add(entity);
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<SupplierDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<SupplierDto>.Ok(Map(entity, false), "Thêm nhà cung cấp thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<SupplierDto>();
+        }
     }
 
     public async Task<ServiceResult<SupplierDto>> UpdateAsync(string id, UpdateSupplierRequest request, CancellationToken cancellationToken = default)

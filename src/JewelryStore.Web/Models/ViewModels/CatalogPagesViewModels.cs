@@ -36,6 +36,7 @@ public sealed class CatalogPageEditorViewModel
 public sealed record StockLookupPageViewModel(string Query, string? ProductTypeId, string StockLevel,
     IReadOnlyList<ProductTypeDto> Types, IReadOnlyList<ProductStockDto> Rows)
 {
+    public IReadOnlyList<UnitDto> Units { get; init; } = [];
     public string UnitId { get; init; } = "";
     public string Status { get; init; } = "all";
     public string PurchasePrice { get; init; } = "";

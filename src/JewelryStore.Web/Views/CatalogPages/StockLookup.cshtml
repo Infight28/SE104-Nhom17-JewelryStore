@@ -4,7 +4,7 @@
     ViewData["Title"] = "Tra cứu tồn kho";
     var vn = CultureInfo.GetCultureInfo("vi-VN");
     var typeMap = Model.Types.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
-    var units = Model.Types.GroupBy(t => t.UnitId).Select(g => g.First()).OrderBy(t => t.UnitName).ToArray();
+    var units = Model.Units.OrderBy(u => u.Name).ToArray();
 }
 <div class="page-header"><div><h1>Tra cứu sản phẩm tồn kho</h1><p class="page-subtitle">Tra cứu hàng hóa và số lượng tồn hiện tại.</p></div></div>
 <section class="card">
@@ -18,7 +18,7 @@
         <details class="advanced-filters" open="@Model.HasAdvancedFilters">
             <summary>Bộ lọc nâng cao</summary>
             <div class="form-grid">
-                <div class="form-group"><label for="unitId">Đơn vị tính</label><select id="unitId" name="unitId"><option value="">Tất cả</option>@foreach (var u in units) { <option value="@u.UnitId" selected="@(u.UnitId == Model.UnitId)">@u.UnitName</option> }</select></div>
+                <div class="form-group"><label for="unitId">Đơn vị tính</label><select id="unitId" name="unitId"><option value="">Tất cả</option>@foreach (var u in units) { <option value="@u.Id" selected="@(string.Equals(u.Id, Model.UnitId, StringComparison.OrdinalIgnoreCase))">@u.Name</option> }</select></div>
                 <div class="form-group"><label for="stockStatus">Tình trạng</label><select id="stockStatus" name="status"><option value="all" selected="@(Model.Status == "all")">Tất cả</option><option value="active" selected="@(Model.Status == "active")">Đang kinh doanh</option><option value="inactive" selected="@(Model.Status == "inactive")">Ngừng kinh doanh</option></select></div>
                 <div class="form-group"><label for="purchasePrice">Đơn giá mua (đ)</label><input id="purchasePrice" name="purchasePrice" inputmode="decimal" maxlength="32" value="@Model.PurchasePrice" /></div>
                 <div class="form-group"><label for="profitPercent">Tỷ lệ lợi nhuận (%)</label><input id="profitPercent" name="profitPercent" inputmode="decimal" maxlength="32" value="@Model.ProfitPercent" /></div>

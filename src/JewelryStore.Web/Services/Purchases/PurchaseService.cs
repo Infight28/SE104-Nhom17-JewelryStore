@@ -209,7 +209,7 @@ public sealed class PurchaseService : IPurchaseService
         string code, bool approve, string? reason, CancellationToken cancellationToken)
     {
         code = code.Trim();
-        reason = approve ? null : reason?.Trim();
+        reason = approve ? null : reason?.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
         if (!approve && (string.IsNullOrWhiteSpace(reason) || reason.Length > 255))
             return ServiceResult<PurchaseReceiptDto>.Validation("Lý do từ chối là bắt buộc và không quá 255 ký tự.");
 
@@ -350,9 +350,12 @@ public sealed class PurchaseService : IPurchaseService
                 || !ValidationHelpers.IsQuantityValidForUnit(request.Quantity, product.LoaiSanPham.DonViTinh.ChoPhepSoLe))
                 return ServiceResult<ValidatedPurchase>.Validation($"Dòng {index + 1}: số lượng phải dương, phù hợp đơn vị tính và có tối đa ba chữ số thập phân.");
 
+            if (request.UnitPrice <= 0m || request.UnitPrice > MaxMoney
+                || ValidationHelpers.RoundMoney(request.UnitPrice) != request.UnitPrice)
+                return ServiceResult<ValidatedPurchase>.Validation($"Dòng {index + 1}: đơn giá mua phải lớn hơn 0, tối đa 2 chữ số thập phân và nằm trong giới hạn lưu trữ.");
             var price = ValidationHelpers.RoundMoney(request.UnitPrice);
-            if (price <= 0m || price > MaxMoney)
-                return ServiceResult<ValidatedPurchase>.Validation($"Dòng {index + 1}: đơn giá sau làm tròn phải lớn hơn 0 và nằm trong giới hạn lưu trữ.");
+            if (!ValidationHelpers.TryCalculateSellingPrice(price, product.LoaiSanPham.PhanTramLoiNhuan, out _))
+                return ServiceResult<ValidatedPurchase>.Validation($"Dòng {index + 1}: đơn giá mua kết hợp tỷ lệ lợi nhuận làm giá bán vượt giới hạn lưu trữ.");
             if (lockProducts && product.SoLuongTon > MaxQuantity - request.Quantity)
                 return ServiceResult<ValidatedPurchase>.Validation($"Dòng {index + 1}: tồn kho sau nhập vượt giới hạn lưu trữ.");
             try

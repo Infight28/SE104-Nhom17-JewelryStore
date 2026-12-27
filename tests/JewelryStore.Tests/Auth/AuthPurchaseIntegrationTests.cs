@@ -22,7 +22,7 @@ public sealed class AuthPurchaseIntegrationTests
             VoucherCode = "PM_HTTP_AUTH",
             ReceiptDate = factory.Database.Clock.Today,
             SupplierId = TestDatabase.SupplierCode,
-            Lines = [new() { ProductId = TestDatabase.ProductCode, Quantity = 2m, UnitPrice = 100.015m }]
+            Lines = [new() { ProductId = TestDatabase.ProductCode, Quantity = 2m, UnitPrice = 100.02m }]
         };
         var missingToken = await warehouse.PostAsJsonAsync("/api/v1/purchases", purchase);
         Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
