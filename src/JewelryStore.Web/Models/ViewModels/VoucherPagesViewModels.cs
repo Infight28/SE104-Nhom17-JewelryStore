@@ -5,15 +5,15 @@ namespace JewelryStore.Web.Models.ViewModels;
 
 public sealed class VoucherLineInput
 {
-    public string ProductId { get; set; } = "";
-    public string Quantity { get; set; } = "1";
+    public string? ProductId { get; set; } = "";
+    public string? Quantity { get; set; } = "1";
     public string? UnitPrice { get; set; } = "";
 }
 
 public sealed class VoucherInput
 {
-    public string VoucherCode { get; set; } = "";
-    public string ReceiptDate { get; set; } = "";
+    public string? VoucherCode { get; set; } = "";
+    public string? ReceiptDate { get; set; } = "";
     public string? SupplierId { get; set; } = "";
     public string? CustomerName { get; set; }
     public string? PaymentMethod { get; set; } = "Cash";

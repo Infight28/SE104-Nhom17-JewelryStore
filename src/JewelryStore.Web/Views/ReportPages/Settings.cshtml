@@ -17,12 +17,12 @@
     <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
     @if (Model.HasSettings)
     {
-        <form asp-action="SaveSettings" method="post" style="max-width:720px;">
+        <form asp-action="SaveSettings" method="post" style="max-width:720px;" novalidate>
             @Html.AntiForgeryToken()
             <div class="form-group"><label for="prepay-percent">Tỷ lệ trả trước (%) <span class="req">*</span></label><input id="prepay-percent" name="percent" type="text" inputmode="decimal" value="@Model.Percent" maxlength="12" required /><p class="muted">Nhập 0–100, tối đa 2 chữ số thập phân. Ví dụ: 70 tương ứng 70%.</p></div>
             <div class="form-group"><label for="setting-note">Ghi chú thay đổi</label><input id="setting-note" name="note" maxlength="255" value="@Model.Note" /></div>
             <p>Chỉ áp dụng cho phiếu dịch vụ mới. Không sửa tỷ lệ, giá hoặc số tiền đã ghi nhận trên phiếu cũ.</p>
-            <div class="form-actions"><a class="btn btn-outline" asp-action="Settings">Đóng</a><button class="btn btn-primary" type="submit">Lưu quy định</button></div>
+            <div class="form-actions"><a class="btn btn-outline" asp-controller="Account" asp-action="Index">Đóng</a><button class="btn btn-primary" type="submit">Lưu quy định</button></div>
         </form>
     }
     else { <p>Không tải được quy định hiện hành. Vui lòng tải lại trang.</p> }

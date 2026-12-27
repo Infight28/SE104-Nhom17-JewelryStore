@@ -8,13 +8,14 @@
 </div>
 <section class="card" style="max-width:720px;">
     <h2 class="card-title">Thông tin tài khoản mới</h2>
-    <form asp-controller="AccountAdmin" asp-action="Create" method="post">
+    <form asp-controller="AccountAdmin" asp-action="Create" method="post" novalidate>
         @Html.AntiForgeryToken()
-        <div asp-validation-summary="All" class="validation-summary-errors" role="alert" tabindex="-1"></div>
+        <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert" tabindex="-1"></div>
         <div class="form-grid">
             <div class="form-group">
                 <label asp-for="EmployeeId">Mã nhân viên <span class="req">*</span></label>
                 <input asp-for="EmployeeId" maxlength="20" pattern="[A-Za-z0-9_.\-]+" required />
+                <small class="muted">Chỉ gồm chữ không dấu, số, _, ., - (không có khoảng trắng).</small>
                 <span asp-validation-for="EmployeeId" class="field-validation-error"></span>
             </div>
             <div class="form-group">
@@ -25,6 +26,7 @@
             <div class="form-group">
                 <label asp-for="Username">Tên đăng nhập <span class="req">*</span></label>
                 <input asp-for="Username" maxlength="50" pattern="[A-Za-z0-9_.\-]+" autocomplete="off" required />
+                <small class="muted">Chỉ gồm chữ không dấu, số, _, ., - (không có khoảng trắng).</small>
                 <span asp-validation-for="Username" class="field-validation-error"></span>
             </div>
             <div class="form-group">

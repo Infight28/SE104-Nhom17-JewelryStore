@@ -24,9 +24,10 @@
     var isCreate = currentAction == "Create" || currentAction == "Edit";
     var isTransaction = currentController is "VoucherPages" or "ServicePages" or "StocktakePages";
     var query = ViewContext.HttpContext.Request.Query;
-    var isApproval = isManager && currentAction == "Index" &&
+    var isApproval = isManager && (string.Equals(ViewData["ActiveNav"]?.ToString(), "Approval", StringComparison.Ordinal) ||
+        (currentAction == "Index" &&
         ((currentController == "VoucherPages" && query["status"].ToString() == "Chờ duyệt") ||
-        (currentController == "StocktakePages" && query["confirmationStatus"].ToString() == "Chờ xác nhận"));
+        (currentController == "StocktakePages" && query["confirmationStatus"].ToString() == "Chờ xác nhận"))));
     var isReports = currentController == "InventoryReports" || (currentController == "ReportPages" && (currentAction is "Revenue" or "Period"));
     var isSystem = currentController == "AccountAdmin" || (currentController == "Account" && currentAction == "Users") || (currentController == "ReportPages" && currentAction == "Settings");
     var isCatalog = currentController == "CatalogPages" && currentAction != "StockLookup";

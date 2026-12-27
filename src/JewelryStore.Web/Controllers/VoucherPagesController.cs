@@ -153,7 +153,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             {
                 try
                 {
-                    var r = await purchases.CreateAsync(new CreatePurchaseReceiptRequest { VoucherCode = input.VoucherCode,
+                    var r = await purchases.CreateAsync(new CreatePurchaseReceiptRequest { VoucherCode = input.VoucherCode ?? "",
                         ReceiptDate = date, SupplierId = input.SupplierId ?? "", Lines = parsed }, ct);
                     if (r.Succeeded) return Saved(kind, r.Data!.VoucherCode, "Đã lưu phiếu mua chờ duyệt; tồn kho chưa thay đổi.");
                     if (r.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
@@ -172,7 +172,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             {
                 try
                 {
-                    var r = await sales.CreateAsync(new CreateSaleReceiptRequest { VoucherCode = input.VoucherCode,
+                    var r = await sales.CreateAsync(new CreateSaleReceiptRequest { VoucherCode = input.VoucherCode ?? "",
                         ReceiptDate = date, CustomerName = input.CustomerName,
                         PaymentMethod = input.PaymentMethod == "Cash" ? PaymentMethod.Cash : PaymentMethod.BankTransfer,
                         ReceivedAmount = received, Lines = parsed.Select(l => new SaleReceiptLineRequest
@@ -285,7 +285,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
     {
         input.Lines ??= [];
         if (input.Lines.Count == 0) input.Lines.Add(new());
-        var selected = input.Lines.Select(x => x.ProductId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var selected = input.Lines.Select(x => x.ProductId ?? "").ToHashSet(StringComparer.OrdinalIgnoreCase);
         var items = (await products.SearchAsync(null, ct)).Where(p => p.IsActive || selected.Contains(p.Id)).ToArray();
         var partners = kind == "purchases" ? (await suppliers.SearchAsync(null, ct)).Where(s => s.IsActive || s.Id == input.SupplierId).ToArray() : Array.Empty<SupplierDto>();
         return new(kind, edit, input, items, partners);

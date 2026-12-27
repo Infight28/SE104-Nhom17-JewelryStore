@@ -6,7 +6,7 @@
     var ratioLabel = Model.MinimumRatio.HasValue ? (Model.MinimumRatio.Value * 100m).ToString("0.##", vi) + "%" : "Chưa có cấu hình";
 }
 <div class="page-header"><div><h1>Lập phiếu dịch vụ</h1><p class="page-subtitle">Lưu trực tiếp, không cần duyệt. Tỷ lệ trả trước tối thiểu đang áp dụng: <strong>@ratioLabel</strong>.</p></div><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div>
-<form id="service-voucher-form" asp-action="Create" method="post" data-ratio="@(Model.MinimumRatio?.ToString(CultureInfo.InvariantCulture) ?? "")">
+<form id="service-voucher-form" asp-action="Create" method="post" data-ratio="@(Model.MinimumRatio?.ToString(CultureInfo.InvariantCulture) ?? "")" novalidate>
     @Html.AntiForgeryToken()
     <section class="card">
         <h2 class="card-title">Thông tin phiếu</h2>
@@ -22,7 +22,7 @@
         <p class="muted">Nếu tỷ lệ và số tiền hợp lệ cho phép trả trước bằng 0, hệ thống không tạo chứng từ thu ban đầu.</p>
     </section>
     <section class="card">
-        <div class="page-header"><h2 class="card-title">Chi tiết dịch vụ <span class="req">*</span></h2><button id="add-service-line" type="button" class="btn btn-outline btn-sm">+ Thêm hạng mục</button></div>
+        <h2 class="card-title"><span class="card-title-left">Chi tiết dịch vụ <span class="req">*</span></span><button id="add-service-line" type="button" class="btn btn-outline btn-sm">+ Thêm hạng mục</button></h2>
         <p class="muted">Mỗi dòng nhận giữ đồ tương ứng một món đồ và một loại dịch vụ, số lượng bằng 1. Ghi đủ mô tả món đồ và tình trạng tiếp nhận, hoặc để trống cả hai nếu không nhận giữ đồ.</p>
         <div id="service-lines">
         @for (var i = 0; i < Model.Input.Lines.Count; i++)
@@ -38,7 +38,7 @@
 <label class="form-group"><span>Số lượng <span class="req">*</span></span><input data-field="Quantity" name="Input.Lines[@i].Quantity" value="@l.Quantity" type="text" inputmode="numeric" maxlength="10" required /></label>
 <div class="form-group"><span>Thành tiền (đ)</span><strong data-display="total">—</strong></div>
 <label class="form-group"><span>Trả trước (đ) <span class="req">*</span></span><input data-field="PrepaidAmount" name="Input.Lines[@i].PrepaidAmount" value="@l.PrepaidAmount" type="text" inputmode="decimal" maxlength="32" required /></label>
-<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
+<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm btn-inline-action" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
 <label class="form-group"><span>Ngày giao dự kiến <span class="req">*</span></span><input data-field="DeliveryDate" name="Input.Lines[@i].DeliveryDate" value="@l.DeliveryDate" type="date" min="@Model.Today" required /></label>
 <label class="form-group"><span>Mô tả món đồ (khi nhận giữ)</span><textarea data-field="ItemDescription" name="Input.Lines[@i].ItemDescription" maxlength="500" rows="2">@l.ItemDescription</textarea></label>
 <label class="form-group"><span>Tình trạng lúc tiếp nhận (khi nhận giữ)</span><textarea data-field="IntakeCondition" name="Input.Lines[@i].IntakeCondition" maxlength="500" rows="2">@l.IntakeCondition</textarea></label>
@@ -70,7 +70,7 @@
 <label class="form-group"><span>Số lượng <span class="req">*</span></span><input data-field="Quantity" value="1" type="text" inputmode="numeric" maxlength="10" required /></label>
 <div class="form-group"><span>Thành tiền (đ)</span><strong data-display="total">—</strong></div>
 <label class="form-group"><span>Trả trước (đ) <span class="req">*</span></span><input data-field="PrepaidAmount" value="0" type="text" inputmode="decimal" maxlength="32" required /></label>
-<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
+<div class="form-group"><span>Trả trước tối thiểu / còn lại ban đầu (đ)</span><strong data-display="minimum">—</strong><span data-display="remaining">—</span><button class="btn btn-outline btn-sm btn-inline-action" type="button" data-fill-minimum>Điền mức tối thiểu</button></div>
 <label class="form-group"><span>Ngày giao dự kiến <span class="req">*</span></span><input data-field="DeliveryDate" value="@Model.Today" type="date" min="@Model.Today" required /></label>
 <label class="form-group"><span>Mô tả món đồ (khi nhận giữ)</span><textarea data-field="ItemDescription" maxlength="500" rows="2"></textarea></label>
 <label class="form-group"><span>Tình trạng lúc tiếp nhận (khi nhận giữ)</span><textarea data-field="IntakeCondition" maxlength="500" rows="2"></textarea></label>

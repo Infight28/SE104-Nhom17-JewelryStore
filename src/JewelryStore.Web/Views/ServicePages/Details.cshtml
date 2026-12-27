@@ -34,7 +34,7 @@
             }
             @if (Model.CanRevert && l.LineStatus == "Đã giao")
             {
-                <form asp-action="Revert" asp-route-code="@o.VoucherId" asp-route-lineId="@l.LineId" method="post" class="no-print" style="margin-top:12px;">
+                <form asp-action="Revert" asp-route-code="@o.VoucherId" asp-route-lineId="@l.LineId" method="post" class="no-print" style="margin-top:12px;" novalidate>
                     @Html.AntiForgeryToken()
                     <label class="form-group"><span>Lý do chuyển ngược <span class="req">*</span></span><textarea name="reason" maxlength="500" rows="2" required></textarea></label>
                     <label class="form-group"><span>Ghi chú (tùy chọn)</span><textarea name="note" maxlength="500" rows="2"></textarea></label>
@@ -66,7 +66,7 @@
     }
     @if (Model.CanCollect)
     {
-        <form asp-action="Collect" asp-route-code="@o.VoucherId" method="post" class="no-print" style="margin-top:16px;">
+        <form asp-action="Collect" asp-route-code="@o.VoucherId" method="post" class="no-print" style="margin-top:16px;" novalidate>
             @Html.AntiForgeryToken()
             <h3>Thu phần còn lại</h3>
             <div class="form-grid">
@@ -86,7 +86,7 @@
 
 </div>
 <section class="print-document print-only" aria-label="Phiếu dịch vụ để in">
-    <header class="print-heading"><strong>SevenTeen Jewellers</strong><h1>PHIẾU DỊCH VỤ</h1></header>
+    <header class="print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span><h1>PHIẾU DỊCH VỤ</h1></header>
     <p><strong>Số phiếu:</strong> @o.VoucherId <strong> · Ngày lập:</strong> @DateTimeLabel(o.CreatedAt)</p>
     <p><strong>Khách hàng:</strong> @o.CustomerName <strong> · Số điện thoại:</strong> @o.CustomerPhone</p>
     <p><strong>Người lập:</strong> @o.CreatorName (@o.CreatorId) <strong> · Tình trạng:</strong> @o.ProgressStatus</p>
@@ -104,4 +104,8 @@
     <p><strong>Tổng tiền:</strong> @Money(o.TotalAmount) · <strong>Trả trước:</strong> @Money(o.TotalPrepaid)</p>
     <p><strong>Đã thu:</strong> @Money(o.TotalCollected) · <strong>Còn phải thu:</strong> @Money(o.TotalRemaining)</p>
     <p>Khoản thu thêm được ghi nhận cho toàn phiếu, không phân bổ theo từng hạng mục.</p>
+    <div class="signature-grid print-signature-grid cols-2 print-only">
+        <div class="signature-box"><strong>Người lập phiếu</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
+        <div class="signature-box"><strong>Khách hàng</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
+    </div>
 </section>

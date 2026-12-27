@@ -5,7 +5,7 @@
     var action = Model.IsStatusBoard ? "StatusBoard" : "Index";
     ViewData["Title"] = title;
     var vi = CultureInfo.GetCultureInfo("vi-VN");
-    string Money(decimal value) => value.ToString("N2", vi) + " đ";
+    string Money(decimal value) => value.ToString("N2", vi);
     string Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
 }
 <div class="page-header">
@@ -58,11 +58,11 @@
     { <p class="muted">Không có phiếu dịch vụ phù hợp.</p> }
     else
     {
-        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Số phiếu</th><th>Ngày lập</th><th>Khách hàng / SĐT</th><th class="text-right">Tổng tiền</th><th class="text-right">Trả trước</th><th class="text-right">Đã thu</th><th class="text-right">Còn lại</th><th>Tình trạng</th><th>Chi tiết</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Số phiếu</th><th>Ngày lập</th><th>Khách hàng / SĐT</th><th class="text-right">Tổng tiền (đ)</th><th class="text-right">Trả trước (đ)</th><th class="text-right">Đã thu (đ)</th><th class="text-right">Còn lại (đ)</th><th>Tình trạng</th><th>Chi tiết</th></tr></thead><tbody>
         @for (var i = 0; i < Model.Orders.Count; i++)
         {
             var o = Model.Orders[i];
-            <tr><td>@(i+1)</td><td class="code-mono">@o.VoucherId</td><td>@o.CreatedAt.ToString("dd/MM/yyyy")</td><td>@o.CustomerName<br /><span class="muted">@o.CustomerPhone</span></td><td class="text-right">@Money(o.TotalAmount)</td><td class="text-right">@Money(o.TotalPrepaid)</td><td class="text-right">@Money(o.TotalCollected)</td><td class="text-right">@Money(o.TotalRemaining)</td><td><span class="badge @(o.ProgressStatus == "Hoàn thành" ? "badge-success" : "badge-muted")">@o.ProgressStatus</span></td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-code="@o.VoucherId">Xem phiếu</a></td></tr>
+            <tr><td>@(i+1)</td><td class="code-mono">@o.VoucherId</td><td>@o.CreatedAt.ToString("dd/MM/yyyy")</td><td>@o.CustomerName<br /><span class="muted">@o.CustomerPhone</span></td><td class="text-right money-nowrap">@Money(o.TotalAmount)</td><td class="text-right money-nowrap">@Money(o.TotalPrepaid)</td><td class="text-right money-nowrap">@Money(o.TotalCollected)</td><td class="text-right money-nowrap">@Money(o.TotalRemaining)</td><td><span class="badge @(o.ProgressStatus == "Hoàn thành" ? "badge-success" : "badge-muted")">@o.ProgressStatus</span></td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-code="@o.VoucherId">Xem phiếu</a></td></tr>
         }
         </tbody></table></div>
     }

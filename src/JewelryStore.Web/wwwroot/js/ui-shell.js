@@ -32,8 +32,9 @@
         const option = (value, label) => { const el = document.createElement("option"); el.value = value; el.textContent = label; return el; };
         month.append(option("", "Chọn tháng"));
         year.append(option("", "Chọn năm"));
+        const maxYear = Math.min(2100, Math.max(new Date().getFullYear() + 1, selected ? Number(selected[1]) : 0));
         for (let m = 1; m <= 12; m++) month.append(option(String(m).padStart(2, "0"), `Tháng ${m}`));
-        for (let y = 2100; y >= 2000; y--) year.append(option(String(y), String(y)));
+        for (let y = maxYear; y >= 2000; y--) year.append(option(String(y), String(y)));
         if (selected) { month.value = selected[2]; year.value = selected[1]; }
         const update = () => { input.value = month.value && year.value ? `${year.value}-${month.value}` : ""; };
         month.addEventListener("change", update);
