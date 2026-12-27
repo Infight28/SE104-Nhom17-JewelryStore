@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Transactions;
@@ -12,6 +13,7 @@ using JewelryStore.Web.Services.Purchases;
 using JewelryStore.Web.Services.Sales;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace JewelryStore.Web.Controllers;
 
@@ -77,7 +79,8 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
     }
 
     [HttpGet("{code}/details")]
-    public async Task<IActionResult> Details([FromRoute] string kind, [FromRoute] string code, CancellationToken ct)
+    public async Task<IActionResult> Details([FromRoute] string kind, [FromRoute] string code,
+        [FromServices] ApplicationDbContext db, CancellationToken ct)
     {
         if (!Known(kind)) return NotFound();
         if (kind == "purchases")
@@ -89,13 +92,32 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             var open = pending && await PeriodsOpen(p.ReceiptDate, ct);
             var catalog = await ProductMap(ct);
             var supplier = await suppliers.GetByIdAsync(p.SupplierId, ct);
+            string? processedByName = null;
+            if (!string.IsNullOrWhiteSpace(p.ProcessedBy))
+            {
+                processedByName = await db.NguoiDungs.AsNoTracking()
+                    .Where(u => u.MaNV == p.ProcessedBy)
+                    .Select(u => u.TenNV)
+                    .SingleOrDefaultAsync(ct);
+            }
             return View(new VoucherDetailPage(kind, p, null, catalog, supplier.Data,
                 open && User.IsInRole(AuthConstants.Warehouse) && SameActor(p.CreatedBy),
-                open && User.IsInRole(AuthConstants.Manager) && !SameActor(p.CreatedBy)));
+                open && User.IsInRole(AuthConstants.Manager) && !SameActor(p.CreatedBy))
+            {
+                ProcessedByName = processedByName,
+                PendingBlockedByClosedPeriod = pending && !open
+            });
         }
         var sale = await sales.GetByIdAsync(code, ct);
         if (!sale.Succeeded || sale.Data is null) return ReadFailure(sale);
-        return View(new VoucherDetailPage(kind, null, sale.Data, await ProductMap(ct), null, false, false));
+        var saleCreatorName = await db.NguoiDungs.AsNoTracking()
+            .Where(u => u.MaNV == sale.Data.CreatedBy)
+            .Select(u => u.TenNV)
+            .SingleOrDefaultAsync(ct);
+        return View(new VoucherDetailPage(kind, null, sale.Data, await ProductMap(ct), null, false, false)
+        {
+            SaleCreatedByName = saleCreatorName
+        });
     }
 
     [HttpGet("create")]

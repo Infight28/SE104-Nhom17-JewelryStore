@@ -33,6 +33,7 @@
                     <label asp-for="Input.ReferenceId">@(Model.Kind == "products" ? "Loại sản phẩm" : "Đơn vị tính") <span class="req">*</span></label>
                     <select asp-for="Input.ReferenceId" asp-items="Model.References" required><option value="">-- Chọn --</option></select>
                     <span asp-validation-for="Input.ReferenceId" class="field-validation-error"></span>
+                    @if (Model.IsEdit) { <p class="muted">Không thể đổi đơn vị tính nếu đã có sản phẩm tồn kho hoặc chứng từ, báo cáo tham chiếu.</p> }
                 </div>
             }
             @if (Model.Kind is "products" or "types" or "services")

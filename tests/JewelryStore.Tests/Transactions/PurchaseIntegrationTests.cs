@@ -217,6 +217,43 @@ public sealed class PurchaseIntegrationTests
         await AssertProductAsync(fixture, TestDatabase.ProductCode, 0m, 0m);
     }
 
+    [SqlServerFact]
+    public async Task Search_ExcludesNextDayMidnight_AndNormalizesPhoneAndSupplierCode()
+    {
+        await using var fixture = await TestDatabase.CreateAsync();
+        var db = fixture.OpenContext();
+        await db.NhaCungCaps.Where(s => s.MaNCC == TestDatabase.SupplierCode)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.SoDienThoai, "0901234567"));
+
+        var req = Purchase();
+        Assert.True((await fixture.Purchases().CreateAsync(req)).Succeeded);
+
+        // Đặt NgayLap đúng 00:00:00 ngày hôm sau (22/12/2026) để kiểm tra biên DATETIME2(0) của ToDate = 21/12/2026.
+        await db.PhieuMuaHangs.Where(r => r.SoPhieuMua == req.VoucherCode)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.NgayLap, new DateTime(2026, 12, 22, 0, 0, 0)));
+
+        var beforeNextDay = await fixture.Purchases().SearchAsync(new PurchaseFilterRequest
+        {
+            ToDate = new DateOnly(2026, 12, 21)
+        });
+        Assert.True(beforeNextDay.Succeeded, beforeNextDay.Message);
+        Assert.Empty(beforeNextDay.Data!);
+
+        var byFormattedPhone = await fixture.Purchases().SearchAsync(new PurchaseFilterRequest
+        {
+            Keyword = "+84 901 234 567"
+        });
+        Assert.True(byFormattedPhone.Succeeded, byFormattedPhone.Message);
+        Assert.Single(byFormattedPhone.Data!);
+
+        var bySupplierCode = await fixture.Purchases().SearchAsync(new PurchaseFilterRequest
+        {
+            Keyword = TestDatabase.SupplierCode
+        });
+        Assert.True(bySupplierCode.Succeeded, bySupplierCode.Message);
+        Assert.Single(bySupplierCode.Data!);
+    }
+
     private static CreatePurchaseReceiptRequest Purchase(decimal quantity = 1m, decimal price = 100m) => new()
     {
         VoucherCode = ValidationHelpers.CreateVoucherCode("PM"),

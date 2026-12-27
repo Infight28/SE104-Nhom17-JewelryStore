@@ -57,7 +57,12 @@ public sealed class PurchaseService : IPurchaseService
         if (filter?.FromDate is { } from)
             query = query.Where(r => r.NgayLap >= from.ToDateTime(TimeOnly.MinValue));
         if (filter?.ToDate is { } to)
-            query = query.Where(r => r.NgayLap <= to.ToDateTime(TimeOnly.MaxValue));
+        {
+            if (to == DateOnly.MaxValue)
+                return ServiceResult<IReadOnlyList<PurchaseReceiptDto>>.Validation("Đến ngày không hợp lệ.");
+            var end = to.AddDays(1).ToDateTime(TimeOnly.MinValue);
+            query = query.Where(r => r.NgayLap < end);
+        }
         if (!string.IsNullOrWhiteSpace(filter?.Status))
         {
             var status = filter.Status.Trim();
@@ -73,9 +78,12 @@ public sealed class PurchaseService : IPurchaseService
         if (!string.IsNullOrWhiteSpace(filter?.Keyword))
         {
             var keyword = filter.Keyword.Trim();
+            var digits = ValidationHelpers.NormalizePhone(keyword);
             query = query.Where(r => r.SoPhieuMua.Contains(keyword)
+                || r.MaNCC.Contains(keyword)
                 || r.NhaCungCap.TenNCC.Contains(keyword)
-                || (r.NhaCungCap.SoDienThoai != null && r.NhaCungCap.SoDienThoai.Contains(keyword))
+                || (r.NhaCungCap.SoDienThoai != null && (r.NhaCungCap.SoDienThoai.Contains(keyword)
+                    || (digits != "" && r.NhaCungCap.SoDienThoai.Contains(digits))))
                 || r.NguoiLap.TenNV.Contains(keyword));
         }
 
