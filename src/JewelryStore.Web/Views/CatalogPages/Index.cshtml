@@ -19,15 +19,17 @@
     </div>
     <form method="get" asp-action="Index" asp-route-kind="@Model.Kind" class="no-print">
         <div class="form-grid">
-            <div class="form-group"><label for="q">Từ khóa (mã, tên)</label><input id="q" name="q" value="@Model.Query" maxlength="150" placeholder="Nhập mã hoặc tên" /></div>
+            <div class="form-group"><label for="q">@(Model.Kind == "suppliers" ? "Từ khóa (mã, tên, SĐT)" : "Từ khóa (mã, tên)")</label><input id="q" name="q" value="@Model.Query" maxlength="150" placeholder="@(Model.Kind == "suppliers" ? "Nhập mã, tên hoặc SĐT" : "Nhập mã hoặc tên")" /></div>
             @if (Model.HasStatus)
             {
+                var activeLabel = Model.Kind == "products" ? "Đang kinh doanh" : Model.Kind == "suppliers" ? "Đang hợp tác" : "Đang hoạt động";
+                var inactiveLabel = Model.Kind == "products" ? "Ngừng kinh doanh" : Model.Kind == "suppliers" ? "Ngừng hợp tác" : "Ngừng hoạt động";
                 <div class="form-group">
                     <label for="status">Tình trạng</label>
                     <select name="status" id="status">
                         <option value="all" selected="@(Model.Status == "all")">Tất cả</option>
-                        <option value="active" selected="@(Model.Status == "active")">Đang sử dụng</option>
-                        <option value="inactive" selected="@(Model.Status == "inactive")">Ngừng sử dụng</option>
+                        <option value="active" selected="@(Model.Status == "active")">@activeLabel</option>
+                        <option value="inactive" selected="@(Model.Status == "inactive")">@inactiveLabel</option>
                     </select>
                 </div>
             }

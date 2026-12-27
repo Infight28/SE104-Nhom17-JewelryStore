@@ -25,7 +25,7 @@
             <div><strong>Nhà cung cấp:</strong> @p.SupplierName (@p.SupplierId)</div><div><strong>SĐT:</strong> @(p.SupplierPhone ?? "—")</div>
             <div><strong>Địa chỉ hiện tại:</strong> @(Model.Supplier?.Address ?? "—")</div><div><strong>Người lập:</strong> @p.CreatedByName (@p.CreatedBy)</div>
             <div><strong>Trạng thái:</strong> @p.Status</div>
-            @if (p.ProcessedAt.HasValue) { <div><strong>Người xử lý:</strong> @p.ProcessedBy</div><div><strong>Ngày xử lý:</strong> @p.ProcessedAt.Value.ToString("dd/MM/yyyy HH:mm")</div> }
+            @if (p.ProcessedAt.HasValue) { <div><strong>Người xử lý:</strong> @(string.IsNullOrWhiteSpace(Model.ProcessedByName) ? p.ProcessedBy : $"{Model.ProcessedByName} ({p.ProcessedBy})")</div><div><strong>Ngày xử lý:</strong> @p.ProcessedAt.Value.ToString("dd/MM/yyyy HH:mm")</div> }
             @if (!string.IsNullOrWhiteSpace(p.RejectReason)) { <div><strong>Lý do từ chối:</strong> @p.RejectReason</div> }
         </div>
         <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại SP hiện tại</th><th>ĐVT</th><th>SL</th><th>Đơn giá mua (đ)</th><th>Thành tiền (đ)</th></tr></thead><tbody>
@@ -35,6 +35,10 @@
             <tr><td>@l.LineNumber</td><td>@l.ProductId — @l.ProductName</td><td>@(item?.ProductTypeName ?? "—")</td><td>@l.UnitName</td><td>@Qty(l.Quantity)</td><td>@Money(l.UnitPrice)</td><td>@Money(l.LineTotal)</td></tr>
         }
         </tbody><tfoot><tr><th colspan="6">Tổng tiền (đ)</th><th>@Money(p.TotalAmount)</th></tr></tfoot></table></div>
+        @if (Model.PendingBlockedByClosedPeriod)
+        {
+            <p class="muted no-print">Kỳ kế toán liên quan đã chốt hoặc khóa nên không thể sửa, duyệt hoặc từ chối phiếu mua này.</p>
+        }
     </section>
     @if (Model.CanApprove)
     {
@@ -49,7 +53,7 @@ else if (Model.Sale is { } s)
 {
     <section class="card">
         <h2 class="card-title">PHIẾU BÁN HÀNG</h2>
-        <div class="form-grid"><div><strong>Số phiếu:</strong> @s.VoucherCode</div><div><strong>Ngày lập:</strong> @s.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div><div><strong>Khách hàng:</strong> @(s.CustomerName ?? "Khách lẻ")</div><div><strong>Người lập:</strong> @s.CreatedBy</div><div><strong>Phương thức:</strong> @(s.PaymentMethod == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản")</div><div><strong>Trạng thái:</strong> Đã ghi nhận</div></div>
+        <div class="form-grid"><div><strong>Số phiếu:</strong> @s.VoucherCode</div><div><strong>Ngày lập:</strong> @s.CreatedAt.ToString("dd/MM/yyyy HH:mm")</div><div><strong>Khách hàng:</strong> @(s.CustomerName ?? "Khách lẻ")</div><div><strong>Người lập:</strong> @(string.IsNullOrWhiteSpace(Model.SaleCreatedByName) ? s.CreatedBy : $"{Model.SaleCreatedByName} ({s.CreatedBy})")</div><div><strong>Phương thức:</strong> @(s.PaymentMethod == PaymentMethod.Cash ? "Tiền mặt" : "Chuyển khoản")</div><div><strong>Trạng thái:</strong> Đã ghi nhận</div></div>
         <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại SP hiện tại</th><th>ĐVT hiện tại</th><th>SL</th><th>Đơn giá bán (đ)</th><th>Thành tiền (đ)</th></tr></thead><tbody>
         @foreach (var l in s.Lines)
         {

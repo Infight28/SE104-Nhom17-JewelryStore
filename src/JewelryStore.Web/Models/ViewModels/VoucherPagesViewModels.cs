@@ -41,4 +41,7 @@ public sealed record VoucherDetailPage(string Kind, PurchaseReceiptDto? Purchase
 {
     public bool IsPurchase => Kind == "purchases";
     public string Code => Purchase?.VoucherCode ?? Sale!.VoucherCode;
+    public string? ProcessedByName { get; init; }
+    public string? SaleCreatedByName { get; init; }
+    public bool PendingBlockedByClosedPeriod { get; init; }
 }
