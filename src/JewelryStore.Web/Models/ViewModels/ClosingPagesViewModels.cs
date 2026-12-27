@@ -24,5 +24,5 @@ public sealed record StocktakeEditorPage(StocktakePageInput Input, IReadOnlyList
     bool PeriodOpen, string Today);
 public sealed record StocktakeDetailPage(StocktakeDto Receipt, bool CanConfirm);
 public sealed record RevenuePage(string YearMonth, CombinedRevenueReport? Report);
-public sealed record PeriodPage(string YearMonth, AccountingPeriodDto? Period, bool IsFuture);
+public sealed record PeriodPage(string YearMonth, AccountingPeriodDto? Period, bool IsFuture, bool NotEnded);
 public sealed record ServiceRulePage(string Percent, string? Note, bool HasSettings);

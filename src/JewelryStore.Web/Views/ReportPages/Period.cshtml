@@ -29,6 +29,10 @@
             <hr />
             <h3>@(closing ? "Chốt kỳ" : "Khóa kỳ đã chốt")</h3>
             <p class="alert alert-warning">@(closing ? "Chốt sẽ lưu cố định cả tồn kho và doanh thu, đồng thời ngăn giao dịch thay đổi số liệu kỳ này. Hãy đối chiếu trước khi chốt." : "Khóa giữ nguyên số liệu đã chốt và ghi ngày khóa. Không thể mở lại kỳ.")</p>
+            @if (closing && Model.NotEnded)
+            {
+                <p class="alert alert-danger">Tháng @(p.Month.ToString("D2"))/@p.Year chưa kết thúc. Nếu chốt bây giờ, cửa hàng không lập phiếu, thu tiền hoặc giao dịch vụ được cho đến ngày @(new DateOnly(p.Year, p.Month, 1).AddMonths(1).ToString("dd/MM/yyyy", vn)), và không thể mở lại kỳ.</p>
+            }
             <form asp-action="ChangePeriod" method="post" novalidate>
                 @Html.AntiForgeryToken()
                 <input name="yearMonth" type="hidden" value="@Model.YearMonth" />

@@ -230,6 +230,24 @@ public sealed class ClosingPagesIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task ClosingBeforeTheMonthEndsShowsAWarningButIsStillAllowed()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        using var manager = await Browser(factory, "QL_TEST");
+        var clock = factory.Database.Clock;
+        clock.Today = new(2026, 12, 31);
+        clock.UtcNow = new(2026, 12, 31, 8, 0, 0, DateTimeKind.Utc);
+        var page = Decode(await manager.GetStringAsync(PeriodMonth));
+        Assert.Contains("Tháng 12/2026 chưa kết thúc.", page);
+        Assert.Contains("cho đến ngày 01/01/2027", page);
+        Assert.Contains("Chốt kỳ</button>", page);
+        Assert.DoesNotContain("chưa kết thúc", Decode(await manager.GetStringAsync(Period + "?yearMonth=2026-11")));
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, Period, Transition("Đã chốt"), PeriodMonth));
+        Assert.Equal("Đã chốt", (await factory.Database.OpenContext().KyKeToans.AsNoTracking().SingleAsync()).TrangThai);
+        Assert.DoesNotContain("chưa kết thúc", Decode(await manager.GetStringAsync(PeriodMonth)));
+    }
+
+    [SqlServerFact]
     public async Task PeriodActionsRequireConfirmationAndAntiforgeryAndRejectInvalidTransitions()
     {
         await using var factory = await AuthWebFactory.CreateAsync();

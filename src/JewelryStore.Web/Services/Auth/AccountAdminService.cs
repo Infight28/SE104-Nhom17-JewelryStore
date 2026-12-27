@@ -26,7 +26,7 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
 
         return AccountAdminResult.Ok(new EditableEmployeeAccount(
             user.MaNV, user.TenNV, user.TenDangNhap, user.VaiTro, user.TinhTrang,
-            EmployeeAccountRules.EditVersion(user)));
+            EmployeeAccountRules.EditVersion(user), user.CoQuyenChuyenNguoc));
     }
 
     public async Task<AccountAdminResult> CreateAsync(
@@ -104,6 +104,7 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             user.TenDangNhap = request.Username;
             user.VaiTro = request.Role;
             user.TinhTrang = request.Status;
+            user.CoQuyenChuyenNguoc = request.CanRevertService;
             if (wasActive && !becomingActive)
             {
                 // Rotate to an unknown password so cookies issued before deactivation can never revive.
@@ -113,7 +114,7 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             {
                 user.MatKhau = hasher.HashPassword(user, request.NewPassword);
             }
-            // MaNV and CoQuyenChuyenNguoc are deliberately not editable in this feature.
+            // MaNV is deliberately not editable in this feature.
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return AccountAdminResult.Ok();

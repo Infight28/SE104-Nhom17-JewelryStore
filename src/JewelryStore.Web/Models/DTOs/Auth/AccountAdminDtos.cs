@@ -9,11 +9,13 @@ public sealed record CreateEmployeeAccountRequest(
     string EmployeeId, string FullName, string Username, string Role, string Password);
 
 public sealed record EditEmployeeAccountRequest(
-    string FullName, string Username, string Role, string Status, string Version, string? NewPassword);
+    string FullName, string Username, string Role, string Status, string Version, string? NewPassword,
+    bool CanRevertService);
 
-// A read model deliberately excludes the password hash and the independent special permission.
+// A read model deliberately excludes the password hash.
 public sealed record EditableEmployeeAccount(
-    string EmployeeId, string FullName, string Username, string Role, string Status, string Version);
+    string EmployeeId, string FullName, string Username, string Role, string Status, string Version,
+    bool CanRevertService);
 
 public sealed record AccountAdminFieldError(string Field, string Message);
 

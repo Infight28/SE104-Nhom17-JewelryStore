@@ -54,12 +54,12 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         if (!TryMonth(month, out var first))
         {
             ModelState.AddModelError("", "Vui lòng chọn tháng hợp lệ (2000–2100).");
-            return View(new PeriodPage(month, null, false));
+            return View(new PeriodPage(month, null, false, false));
         }
         var result = await periods.GetPeriodAsync(first.Year, first.Month, ct);
         if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
         if (!result.Succeeded) AddErrors(result);
-        return View(new PeriodPage(month, result.Data, first > clock.Today));
+        return View(new PeriodPage(month, result.Data, first > clock.Today, first.AddMonths(1) > clock.Today));
     }
 
     [HttpPost("period")]

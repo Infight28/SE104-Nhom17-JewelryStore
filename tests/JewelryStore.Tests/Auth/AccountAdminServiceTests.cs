@@ -201,7 +201,8 @@ public sealed class AccountAdminServiceTests
         new("NV_DIRECT", "Nhân viên kiểm thử trực tiếp", "direct_staff", AuthConstants.Sales, InitialPassword);
 
     private static EditEmployeeAccountRequest EditRequest(EditableEmployeeAccount employee, string? password = null) =>
-        new(employee.FullName, employee.Username, employee.Role, employee.Status, employee.Version, password);
+        new(employee.FullName, employee.Username, employee.Role, employee.Status, employee.Version, password,
+            employee.CanRevertService);
 
     private static async Task AssertDeniedForEveryOperationAsync(AccountAdminService service,
         AccountAdminActor actor, EditEmployeeAccountRequest edit)

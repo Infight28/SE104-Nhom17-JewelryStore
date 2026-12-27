@@ -30,4 +30,4 @@ Tên vai trò lưu trong Database/claim: `QuanLy`, `NhanVienBanHang`, `NhanVienK
 
 ## Quản lý tài khoản nhân viên
 
-Quản lý tạo và cập nhật hai vai trò nhân viên (bán hàng/kho); tài khoản quản lý không được thêm/sửa/vô hiệu hóa qua màn hình nhân viên. Tài khoản quản lý đầu tiên do người triển khai khởi tạo một lần. MaNV cố định; nghỉ việc giữ nguyên bản ghi và chứng từ. Không cấp/thu hồi `CoQuyenChuyenNguoc` trong màn hình này; mặc định tài khoản mới là không có quyền. Xem [quy trình quản lý tài khoản](../auth/ACCOUNT_ADMINISTRATION.md).
+Quản lý tạo và cập nhật hai vai trò nhân viên (bán hàng/kho); tài khoản quản lý không được thêm/sửa/vô hiệu hóa qua màn hình nhân viên. Tài khoản quản lý đầu tiên do người triển khai khởi tạo một lần. MaNV cố định; nghỉ việc giữ nguyên bản ghi và chứng từ. Quản lý cấp/thu hồi quyền chuyển ngược tình trạng dịch vụ (`CoQuyenChuyenNguoc`, QĐ11) cho từng nhân viên trong màn hình sửa tài khoản; mặc định tài khoản mới là không có quyền. Tài khoản quản lý cũng không mặc định có quyền này. Xem [quy trình quản lý tài khoản](../auth/ACCOUNT_ADMINISTRATION.md).

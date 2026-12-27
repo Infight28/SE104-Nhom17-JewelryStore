@@ -81,8 +81,9 @@ public sealed class EmployeeAccountManagementTests
             AssertDenied(await staff.GetAsync("/AccountAdmin/Edit/BAN_TEST"));
             AssertDenied(await AuthHttp.PostFormAsync(staff, CreatePath, NewEmployee(), "/Account/ChangePassword"));
             AssertDenied(await AuthHttp.PostFormAsync(staff, "/AccountAdmin/Edit/BAN_TEST",
-                new Dictionary<string, string> { ["Role"] = AuthConstants.Manager }, "/Account/ChangePassword"));
+                new Dictionary<string, string> { ["Role"] = AuthConstants.Manager, ["CanRevertService"] = "true" }, "/Account/ChangePassword"));
         }
+        Assert.False(await factory.Database.OpenContext().NguoiDungs.AnyAsync(x => x.CoQuyenChuyenNguoc));
         Assert.Equal(4, await factory.Database.OpenContext().NguoiDungs.CountAsync());
     }
 
@@ -200,6 +201,34 @@ public sealed class EmployeeAccountManagementTests
         Assert.Equal(HttpStatusCode.OK, (await AuthHttp.LoginAsync(staff, "BAN_TEST")).StatusCode);
         AuthHttp.AssertHomeRedirect(await AuthHttp.LoginAsync(staff, "BAN_TEST", NewPassword));
         Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/v1/purchases/new-code")).StatusCode);
+    }
+
+    [SqlServerFact]
+    public async Task ManagerGrantsAndWithdrawsRevertRightWithoutEndingTheEmployeeSession()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        using var manager = factory.CreateBrowser();
+        using var staff = factory.CreateBrowser();
+        AuthHttp.AssertHomeRedirect(await AuthHttp.LoginAsync(manager, "QL_TEST"));
+        AuthHttp.AssertHomeRedirect(await AuthHttp.LoginAsync(staff, "BAN_TEST"));
+        const string url = "/AccountAdmin/Edit/BAN_TEST";
+        const string revert = "/service-vouchers/DV_KHONG_CO/lines/1/revert";
+        var reason = new Dictionary<string, string> { ["reason"] = "Khách yêu cầu kiểm tra lại" };
+        foreach (var granted in new[] { true, false })
+        {
+            var fields = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+            fields["CanRevertService"] = granted ? "true" : "false";
+            AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, url, fields, url));
+            var user = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
+            Assert.Equal(granted, user.CoQuyenChuyenNguoc);
+            var checkbox = Regex.Match(await manager.GetStringAsync(url), @"<input\b[^>]*type=""checkbox""[^>]*>").Value;
+            Assert.Contains("name=\"CanRevertService\"", checkbox);
+            Assert.Equal(granted, checkbox.Contains("checked=\"checked\""));
+            // Same cookie: with the right the request passes the permission check, without it access is denied.
+            var response = await AuthHttp.PostFormAsync(staff, revert, reason, "/Account/ChangePassword");
+            Assert.Equal(!granted, response.Headers.Location?.OriginalString.Contains("/Account/AccessDenied") ?? false);
+        }
+        Assert.False(await factory.Database.OpenContext().NguoiDungs.AnyAsync(x => x.MaNV != "BAN_TEST" && x.CoQuyenChuyenNguoc));
     }
 
     [SqlServerFact]

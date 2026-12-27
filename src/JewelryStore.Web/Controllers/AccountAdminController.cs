@@ -39,7 +39,8 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
         return View(new EditEmployeeViewModel
         {
             EmployeeId = account.EmployeeId, FullName = account.FullName, Username = account.Username,
-            Role = account.Role, Status = account.Status, Version = account.Version
+            Role = account.Role, Status = account.Status, Version = account.Version,
+            CanRevertService = account.CanRevertService
         });
     }
 
@@ -49,7 +50,8 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
         if (string.IsNullOrWhiteSpace(id)) return NotFound();
         model.EmployeeId = id;
         var request = new EditEmployeeAccountRequest(
-            model.FullName, model.Username, model.Role, model.Status, model.Version, model.NewPassword);
+            model.FullName, model.Username, model.Role, model.Status, model.Version, model.NewPassword,
+            model.CanRevertService);
         AddErrors(EmployeeAccountRules.Validate(request));
         if (!ModelState.IsValid)
         {
