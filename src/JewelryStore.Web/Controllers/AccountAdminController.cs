@@ -41,6 +41,7 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
             EmployeeId = account.EmployeeId, FullName = account.FullName, Username = account.Username,
             Role = account.Role, Status = account.Status, Version = account.Version,
             CanRevertService = account.CanRevertService
+                && EmployeeAccountRules.CanHoldRevertRight(account.Role, account.Status)
         });
     }
 
@@ -49,6 +50,12 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
     {
         if (string.IsNullOrWhiteSpace(id)) return NotFound();
         model.EmployeeId = id;
+        if (ModelState.TryGetValue(nameof(model.CanRevertService), out var revertEntry) && revertEntry.Errors.Count > 0)
+        {
+            ModelState.Remove(nameof(model.CanRevertService));
+            model.CanRevertService = false;
+            ModelState.AddModelError(nameof(model.CanRevertService), "Giá trị quyền chuyển ngược không hợp lệ.");
+        }
         var request = new EditEmployeeAccountRequest(
             model.FullName, model.Username, model.Role, model.Status, model.Version, model.NewPassword,
             model.CanRevertService);

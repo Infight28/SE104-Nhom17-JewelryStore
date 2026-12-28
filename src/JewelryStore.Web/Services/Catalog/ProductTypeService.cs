@@ -110,56 +110,94 @@ public sealed class ProductTypeService : IProductTypeService
         if (!validation.Succeeded)
             return ServiceResult<ProductTypeDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var entity = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
-            .FirstOrDefaultAsync(x => x.MaLoaiSP == id.Trim(), cancellationToken);
-        if (entity is null)
-            return ServiceResult<ProductTypeDto>.NotFound("Không tìm thấy loại sản phẩm.");
-
-        var name = request.Name.Trim();
-        if (await _db.LoaiSanPhams.AnyAsync(x => x.MaLoaiSP != entity.MaLoaiSP && x.TenLoaiSP.ToLower() == name.ToLower(), cancellationToken))
-            return ServiceResult<ProductTypeDto>.Conflict("Tên loại sản phẩm đã tồn tại.");
-
-        var unit = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == request.UnitId.Trim(), cancellationToken);
-        if (unit is null)
-            return ServiceResult<ProductTypeDto>.Validation("Đơn vị tính không tồn tại.");
-
-        var products = _db.SanPhams.Where(x => x.MaLoaiSP == entity.MaLoaiSP);
-        if (unit.MaDVT != entity.MaDVT)
+        try
         {
-            if (await CatalogGuards.HasProductReferencesAsync(_db, products.Select(x => x.MaSP), cancellationToken)
-                || await products.AnyAsync(x => x.SoLuongTon != 0m, cancellationToken))
-                return ServiceResult<ProductTypeDto>.Conflict("Không được đổi đơn vị của loại sản phẩm đã có tồn hoặc được dùng trong chứng từ, báo cáo.");
-        }
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var entity = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
+                .FirstOrDefaultAsync(x => x.MaLoaiSP == id.Trim(), cancellationToken);
+            if (entity is null)
+                return ServiceResult<ProductTypeDto>.NotFound("Không tìm thấy loại sản phẩm.");
 
-        if (entity.PhanTramLoiNhuan != request.ProfitRate)
-        {
-            var productPrices = await products.Select(x => x.DonGiaMua).ToListAsync(cancellationToken);
-            if (productPrices.Any(price => !ValidationHelpers.TryCalculateSellingPrice(price, request.ProfitRate, out _)))
-                return ServiceResult<ProductTypeDto>.Validation("Tỷ lệ lợi nhuận mới làm giá bán của sản phẩm thuộc loại này vượt giới hạn lưu trữ cho phép.");
+            var name = request.Name.Trim();
+            if (await _db.LoaiSanPhams.AnyAsync(x => x.MaLoaiSP != entity.MaLoaiSP && x.TenLoaiSP.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<ProductTypeDto>.Conflict("Tên loại sản phẩm đã tồn tại.");
 
-            _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+            var unit = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == request.UnitId.Trim(), cancellationToken);
+            if (unit is null)
+                return ServiceResult<ProductTypeDto>.Validation("Đơn vị tính không tồn tại.");
+
+            var products = _db.SanPhams.Where(x => x.MaLoaiSP == entity.MaLoaiSP);
+            if (unit.MaDVT != entity.MaDVT)
             {
-                LoaiQuyDinh = "PhanTramLoiNhuan",
-                MaDoiTuong = entity.MaLoaiSP,
-                GiaTriCu = entity.PhanTramLoiNhuan.ToString(CultureInfo.InvariantCulture),
-                GiaTriMoi = request.ProfitRate.ToString(CultureInfo.InvariantCulture),
-                ThoiDiemCapNhat = BackendRules.VietnamNow(_clock),
-                MaNV_CapNhat = actor.UserId
-            });
+                if (await CatalogGuards.HasUnitRuleReferencesAsync(_db, products.Select(x => x.MaSP), cancellationToken)
+                    || await products.AnyAsync(x => x.SoLuongTon != 0m, cancellationToken))
+                    return ServiceResult<ProductTypeDto>.Conflict("Không được đổi đơn vị của loại sản phẩm đã có tồn hoặc được dùng trong chứng từ, báo cáo.");
+            }
+
+            if (entity.PhanTramLoiNhuan != request.ProfitRate)
+            {
+                var productPrices = await products.Select(x => x.DonGiaMua).ToListAsync(cancellationToken);
+                if (productPrices.Any(price => !ValidationHelpers.TryCalculateSellingPrice(price, request.ProfitRate, out _)))
+                    return ServiceResult<ProductTypeDto>.Validation("Tỷ lệ lợi nhuận mới làm giá bán của sản phẩm thuộc loại này vượt giới hạn lưu trữ cho phép.");
+            }
+
+            var now = BackendRules.VietnamNow(_clock);
+            if (!string.Equals(entity.TenLoaiSP, name, StringComparison.Ordinal))
+            {
+                _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+                {
+                    LoaiQuyDinh = "TenLoaiSP",
+                    MaDoiTuong = entity.MaLoaiSP,
+                    GiaTriCu = entity.TenLoaiSP,
+                    GiaTriMoi = name,
+                    ThoiDiemCapNhat = now,
+                    MaNV_CapNhat = actor.UserId
+                });
+            }
+
+            if (!string.Equals(entity.MaDVT, unit.MaDVT, StringComparison.Ordinal))
+            {
+                _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+                {
+                    LoaiQuyDinh = "MaDVT",
+                    MaDoiTuong = entity.MaLoaiSP,
+                    GiaTriCu = entity.MaDVT,
+                    GiaTriMoi = unit.MaDVT,
+                    ThoiDiemCapNhat = now,
+                    MaNV_CapNhat = actor.UserId
+                });
+            }
+
+            if (entity.PhanTramLoiNhuan != request.ProfitRate)
+            {
+                _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+                {
+                    LoaiQuyDinh = "PhanTramLoiNhuan",
+                    MaDoiTuong = entity.MaLoaiSP,
+                    GiaTriCu = entity.PhanTramLoiNhuan.ToString(CultureInfo.InvariantCulture),
+                    GiaTriMoi = request.ProfitRate.ToString(CultureInfo.InvariantCulture),
+                    ThoiDiemCapNhat = now,
+                    MaNV_CapNhat = actor.UserId
+                });
+            }
+
+            var inUse = await products.AnyAsync(cancellationToken);
+            entity.TenLoaiSP = name;
+            entity.MaDVT = unit.MaDVT;
+            entity.DonViTinh = unit;
+            entity.PhanTramLoiNhuan = request.ProfitRate;
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<ProductTypeDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<ProductTypeDto>.Ok(Map(entity, inUse), "Cập nhật loại sản phẩm thành công.");
         }
-
-        var inUse = await products.AnyAsync(cancellationToken);
-        entity.TenLoaiSP = name;
-        entity.MaDVT = unit.MaDVT;
-        entity.DonViTinh = unit;
-        entity.PhanTramLoiNhuan = request.ProfitRate;
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        if (!saved.Succeeded)
-            return ServiceResult<ProductTypeDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
-
-        await transaction.CommitAsync(cancellationToken);
-        return ServiceResult<ProductTypeDto>.Ok(Map(entity, inUse), "Cập nhật loại sản phẩm thành công.");
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<ProductTypeDto>();
+        }
     }
 
     public async Task<ServiceResult> DeleteAsync(string id, CancellationToken cancellationToken = default)

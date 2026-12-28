@@ -5,20 +5,29 @@
     const lines = document.getElementById('service-lines');
     const template = document.getElementById('service-line-template');
     const maxMoney = 9999999999999999999n; // decimal(19,2) expressed in cents
-    // Số người dùng gõ, cùng quy tắc với TypedNumber.cs: "100.000" là một trăm nghìn. Không dùng cho data-price, data-ratio.
-    function typed(text) {
-        const raw = text.trim();
-        const plain = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replaceAll('.', '') : raw;
-        return /[.,]\d{3,}$/.test(plain) ? '' : plain;
-    }
-    // Parse fixed point values without float arithmetic. A comma may be a decimal separator, never a thousands separator.
+    // Parse fixed point values from server attributes (data-price, data-ratio) or plain integer quantities.
     function scaled(text, places, max) {
-        const normalized = String(text ?? '').trim().replace(',', '.');
+        const normalized = String(text ?? '').trim();
         if (normalized.length > 32 || !/^\d+(?:\.\d+)?$/.test(normalized)) return null;
         const [whole, frac = ''] = normalized.split('.');
         if (frac.length > places && /[1-9]/.test(frac.slice(places))) return null;
-        const result = BigInt(whole) * 10n ** BigInt(places) + BigInt(frac.slice(0, places).padEnd(places, '0') || '0');
+        const result = BigInt(whole) * 10n ** BigInt(places) + (places > 0 ? BigInt(frac.slice(0, places).padEnd(places, '0')) : 0n);
         return result <= max ? result : null;
+    }
+    // Số tiền người dùng gõ, cùng quy tắc với TypedNumber.cs (scale=2): "100.000" là một trăm nghìn; không nhận ".5"/"5.".
+    function parseTypedMoney(raw) {
+        const text = String(raw ?? '').trim();
+        if (!text || text.length > 32) return null;
+        let plain = text;
+        if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(text)) {
+            plain = text.replaceAll('.', '');
+        } else if (!/^\d+([.,]\d+)?$/.test(text)) {
+            return null;
+        }
+        const [whole, frac = ''] = plain.replace(',', '.').split('.');
+        if (frac.length > 2) return null;
+        const result = BigInt(whole) * 100n + (frac ? BigInt(frac.padEnd(2, '0')) : 0n);
+        return result <= maxMoney ? result : null;
     }
     const ratio = scaled(form.dataset.ratio, 4, 10000n);
     const field = (row, name) => row.querySelector(`[data-field="${name}"]`);
@@ -29,10 +38,10 @@
     function evaluate(row) {
         const service = field(row, 'ServiceTypeId');
         const base = service.value ? scaled(service.selectedOptions[0]?.dataset.price, 2, maxMoney) : null;
-        const extra = scaled(typed(field(row, 'ExtraCost').value), 2, maxMoney);
+        const extra = parseTypedMoney(field(row, 'ExtraCost').value);
         const rawQuantity = field(row, 'Quantity').value.trim();
         const qty = /^\d+$/.test(rawQuantity) ? scaled(rawQuantity, 0, 2147483647n) : null;
-        const prepay = scaled(typed(field(row, 'PrepaidAmount').value), 2, maxMoney);
+        const prepay = parseTypedMoney(field(row, 'PrepaidAmount').value);
         const unit = base !== null && extra !== null && base + extra <= maxMoney ? base + extra : null;
         const total = unit !== null && qty !== null && qty > 0n && unit * qty <= maxMoney ? unit * qty : null;
         const minimum = ratio !== null && total !== null ? (ratio * total + 9999n) / 10000n : null;

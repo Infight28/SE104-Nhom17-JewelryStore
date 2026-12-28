@@ -13,16 +13,38 @@
     const MAX_QUANTITY = 999999999999999999n;
     let validTotal = null;
     // Exact integer arithmetic: quantity in thousandths, price and money in cents.
-    function scaled(raw, scale, max) {
-        const text = String(raw ?? '').trim().replace(',', '.');
+    function parseInvariant(raw, scale, max) {
+        const text = String(raw ?? '').trim();
         if (!/^\d+(?:\.\d+)?$/.test(text) || text.length > 32) return null;
         const [whole, fraction = ''] = text.split('.');
         if (fraction.slice(scale).replace(/0/g, '') !== '') return null;
         const value = BigInt(whole) * 10n ** BigInt(scale) + BigInt((fraction.slice(0, scale) + '0'.repeat(scale)).slice(0, scale));
         return value <= max ? value : null;
     }
+    // Cùng quy tắc với TypedNumber.cs: "100.000" là một trăm nghìn; ở scale >= 3 chặn "1.500"/"01.500"; không nhận ".5"/"5.".
+    function parseTyped(raw, scale, max) {
+        const text = String(raw ?? '').trim();
+        if (!text || text.length > 32) return null;
+        let plain = text;
+        if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(text)) {
+            if (scale >= 3 && text.indexOf('.') === text.length - 4) return null;
+            plain = text.replaceAll('.', '');
+        } else {
+            if (!/^\d+([.,]\d+)?$/.test(text)) return null;
+            const dotIndex = text.indexOf('.');
+            if (scale >= 3 && dotIndex >= 0 && dotIndex === text.length - 4 && !(dotIndex === 1 && text[0] === '0')) return null;
+        }
+        const [whole, fraction = ''] = plain.replace(',', '.').split('.');
+        if (fraction.length > scale) return null;
+        const value = BigInt(whole) * 10n ** BigInt(scale) + (fraction ? BigInt(fraction.padEnd(scale, '0')) : 0n);
+        return value <= max ? value : null;
+    }
     const amount = x => `${(x / 100n).toLocaleString('vi-VN')},${(x % 100n).toString().padStart(2, '0')}`;
     const exactAmount = x => `${x / 100n}.${(x % 100n).toString().padStart(2, '0')}`;
+    const quantityText = x => {
+        const fraction = (x % 1000n).toString().padStart(3, '0').replace(/0+$/, '');
+        return (x / 1000n).toLocaleString('vi-VN') + (fraction ? ',' + fraction : '');
+    };
     function show(row, key, value) {
         const el = row.querySelector(`[data-display="${key}"]`);
         if (el) el.textContent = value;
@@ -46,11 +68,20 @@
         for (const [i, row] of rows().entries()) {
             const select = row.querySelector('[data-field="ProductId"]');
             const option = select.selectedOptions[0];
-            const qty = scaled(row.querySelector('[data-field="Quantity"]').value, 3, MAX_QUANTITY);
-            const price = scaled(purchase ? row.querySelector('[data-field="UnitPrice"]').value : option?.dataset.price, 2, MAX_MONEY);
-            const stock = scaled(option?.dataset.stock, 3, MAX_QUANTITY);
+            const qtyRaw = row.querySelector('[data-field="Quantity"]').value.trim();
+            const qty = parseTyped(qtyRaw, 3, MAX_QUANTITY);
+            const priceInput = purchase ? row.querySelector('[data-field="UnitPrice"]') : null;
+            const priceRaw = priceInput ? priceInput.value.trim() : '';
+            const price = purchase ? parseTyped(priceRaw, 2, MAX_MONEY) : parseInvariant(option?.dataset.price, 2, MAX_MONEY);
+            const stock = select.value ? parseInvariant(option?.dataset.stock, 3, MAX_QUANTITY) : null;
             show(row, 'type', option?.dataset.type || '—'); show(row, 'unit', option?.dataset.unit || '—');
-            show(row, 'stock', option?.dataset.stock || '—'); show(row, 'price', price === null ? '—' : amount(price));
+            show(row, 'stock', stock === null ? '—' : quantityText(stock)); show(row, 'price', price === null ? '—' : amount(price));
+            if (qtyRaw !== '' && (qty === null || qty <= 0n)) {
+                problems.add(`Dòng ${i + 1}: số lượng không hợp lệ.`);
+            }
+            if (purchase && priceRaw !== '' && (price === null || price <= 0n)) {
+                problems.add(`Dòng ${i + 1}: đơn giá mua không hợp lệ.`);
+            }
             if (select.value && qty !== null && qty > 0n && option?.dataset.decimal !== 'true' && qty % 1000n !== 0n) {
                 problems.add(`Dòng ${i + 1}: đơn vị này không cho phép số lẻ.`);
             }
@@ -69,12 +100,17 @@
         validTotal = complete && problems.size === 0 ? total : null;
         totalText.textContent = complete ? amount(total) : '—';
         if (received) {
-            const paid = scaled(received.value, 2, MAX_MONEY);
+            const receivedRaw = received.value.trim();
+            const paid = parseTyped(receivedRaw, 2, MAX_MONEY);
             const isBankTransfer = document.getElementById('payment-method').value === 'BankTransfer';
             change.textContent = complete && paid !== null && (isBankTransfer ? paid === total : paid >= total)
                 ? amount(paid - total)
                 : '—';
-            if (complete && paid !== null && (paid < total || (isBankTransfer && paid !== total))) problems.add('Số tiền nhận chưa đúng điều kiện thanh toán.');
+            if (receivedRaw !== '' && paid === null) {
+                problems.add('Số tiền nhận không hợp lệ.');
+            } else if (complete && paid !== null && (paid < total || (isBankTransfer && paid !== total))) {
+                problems.add('Số tiền nhận chưa đúng điều kiện thanh toán.');
+            }
         }
         message.textContent = [...problems].join(' ');
     }

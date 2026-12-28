@@ -46,10 +46,10 @@ public sealed class EditEmployeeViewModel : EmployeeAccountFields
     public string Status { get; set; } = "";
 
     [Required(ErrorMessage = "Vui lòng mở lại trang sửa tài khoản.")]
-    [StringLength(64, MinimumLength = 64)]
+    [StringLength(64, MinimumLength = 64, ErrorMessage = "Phiên bản dữ liệu không hợp lệ. Vui lòng tải lại trang.")]
     public string Version { get; set; } = "";
 
-    // QĐ11: a per-account right, independent of the role.
+    // QĐ11: quyền chuyển ngược trạng thái dịch vụ, chỉ áp dụng cho nhân viên bán hàng đang làm việc.
     public bool CanRevertService { get; set; }
 
     [StringLength(128, MinimumLength = 6, ErrorMessage = "Mật khẩu mới phải có từ 6 đến 128 ký tự.")]

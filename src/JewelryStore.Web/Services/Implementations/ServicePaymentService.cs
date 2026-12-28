@@ -40,8 +40,10 @@ public sealed class ServicePaymentService(ApplicationDbContext db, IPeriodLockCh
             return Task.FromResult(ServiceResult<ServicePaymentDto>.Validation("Mã phiếu thu hoặc phiếu dịch vụ không hợp lệ."));
         if (request.PaymentDate.HasValue && request.PaymentDate.Value != today)
             return Task.FromResult(ServiceResult<ServicePaymentDto>.Validation("Ngày thu phải là ngày hiện tại, không thu hồi tố hoặc ngày tương lai."));
-        if (!ServiceOrderRules.FitsMoney(request.Amount) || ValidationHelpers.RoundMoney(request.Amount) <= 0m)
-            return Task.FromResult(ServiceResult<ServicePaymentDto>.Validation("Số tiền thu sau làm tròn phải lớn hơn 0 và trong giới hạn tiền tệ."));
+        if (!ServiceOrderRules.FitsMoney(request.Amount)
+            || ValidationHelpers.RoundMoney(request.Amount) != request.Amount
+            || request.Amount <= 0m)
+            return Task.FromResult(ServiceResult<ServicePaymentDto>.Validation("Số tiền thu phải lớn hơn 0, tối đa 2 chữ số thập phân và trong giới hạn tiền tệ."));
         if (!ServiceOrderRules.IsPaymentMethodValid(request.PaymentMethod))
             return Task.FromResult(ServiceResult<ServicePaymentDto>.Validation("Hình thức thanh toán phải là Tiền mặt hoặc Chuyển khoản."));
         var note = ServiceOrderRules.OptionalText(request.Note);

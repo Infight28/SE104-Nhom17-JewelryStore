@@ -7,14 +7,14 @@ public sealed class StocktakeLineRequest
 {
     [Required, MaxLength(20)] public string ProductId { get; set; } = string.Empty;
     [JsonRequired] public decimal ActualQuantity { get; set; }
-    [MaxLength(255)] public string? Reason { get; set; }
+    public string? Reason { get; set; }
 }
 
 public sealed class CreateStocktakeRequest
 {
     [Required, MaxLength(20)] public string VoucherCode { get; set; } = string.Empty;
     public DateOnly? StocktakeDate { get; set; }
-    [MaxLength(255)] public string? Note { get; set; }
+    public string? Note { get; set; }
     public List<StocktakeLineRequest> Lines { get; set; } = [];
 }
 
@@ -32,4 +32,7 @@ public record StocktakeLineDto(long LineId, string ProductId, string ProductName
 
 public record StocktakeDto(string VoucherCode, DateTime StocktakeAt, string CreatorId,
     string CreatorName, string ConfirmationStatus, string? ConfirmedBy, DateTime? ConfirmedAt,
-    string? Note, IReadOnlyList<StocktakeLineDto> Lines);
+    string? Note, IReadOnlyList<StocktakeLineDto> Lines)
+{
+    public string? ConfirmedByName { get; init; }
+}

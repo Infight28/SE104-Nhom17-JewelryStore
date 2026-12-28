@@ -45,13 +45,12 @@
                     <span asp-validation-for="Input.Amount" class="field-validation-error"></span>
                     @if (Model.PriceLocked) { <p class="muted">Giá mua sau giao dịch chỉ cập nhật qua phiếu mua hợp lệ.</p> }
                     else if (Model.Kind == "types") { <p class="muted">Ví dụ: 10 là 10%. Tối đa 4 chữ số thập phân.</p> }
-                    else if (Model.Kind == "services") { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Gõ 100000 hoặc 100.000 đều được.</p> }
-                    else { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Không nhập dấu phân cách hàng nghìn.</p> }
+                    else { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Gõ 100000 hoặc 100.000 đều được.</p> }
                 </div>
             }
             @if (Model.Kind == "units")
             {
-                <div class="form-group"><label asp-for="Input.AllowDecimal">Cho phép số lượng lẻ <span class="req">*</span></label><select asp-for="Input.AllowDecimal"><option value="false">Không (số nguyên)</option><option value="true">Có (tối đa 3 chữ số thập phân)</option></select></div>
+                <div class="form-group"><label asp-for="Input.AllowDecimal">Cho phép số lượng lẻ <span class="req">*</span></label><select asp-for="Input.AllowDecimal"><option value="false">Không (số nguyên)</option><option value="true">Có (tối đa 3 chữ số thập phân)</option></select><span asp-validation-for="Input.AllowDecimal" class="field-validation-error"></span></div>
             }
             @if (Model.Kind == "suppliers")
             {
@@ -63,6 +62,7 @@
                 <div class="form-group">
                     <label asp-for="Input.IsActive">Tình trạng <span class="req">*</span></label>
                     <select asp-for="Input.IsActive"><option value="true">@(Model.Kind == "products" ? "Đang kinh doanh" : Model.Kind == "suppliers" ? "Đang hợp tác" : "Đang hoạt động")</option><option value="false">@(Model.Kind == "products" ? "Ngừng kinh doanh" : Model.Kind == "suppliers" ? "Ngừng hợp tác" : "Ngừng hoạt động")</option></select>
+                    <span asp-validation-for="Input.IsActive" class="field-validation-error"></span>
                 </div>
             }
         </div>

@@ -14,13 +14,13 @@ namespace JewelryStore.Tests.Services;
 public sealed class ServiceCatalogIntegrationTests
 {
     [SqlServerFact]
-    public async Task Create_RoundsPrice_DefaultsActive_RejectsDuplicateCode()
+    public async Task Create_AcceptsExactTwoDecimalsAndTrailingZeros_DefaultsActive_RejectsDuplicateCode()
     {
         await using var fixture = await TestDatabase.CreateAsync();
         var service = Catalog(fixture);
         var created = await service.CreateAsync(new()
         {
-            Code = "  DV_TEST  ", Name = "  Làm sạch  ", BasicPrice = 100.015m
+            Code = "  DV_TEST  ", Name = "  Làm sạch  ", BasicPrice = 100.020m
         });
         Assert.True(created.Succeeded, created.Message);
         Assert.NotNull(created.Data);
@@ -40,7 +40,7 @@ public sealed class ServiceCatalogIntegrationTests
     }
 
     [SqlServerFact]
-    public async Task Create_RejectsInvalidBeforeRounding_AllowsZeroAndSameDisplayName()
+    public async Task Create_RejectsInvalidAndSubCentPrices_AllowsZeroAndSameDisplayName()
     {
         await using var fixture = await TestDatabase.CreateAsync();
         foreach (var request in new CreateServiceTypeRequest[]
@@ -48,6 +48,9 @@ public sealed class ServiceCatalogIntegrationTests
             new() { Code = "DV_BAD", Name = " ", BasicPrice = 1m },
             new() { Code = "DV_BAD", Name = new string('a', 151), BasicPrice = 1m },
             new() { Code = "DV_BAD", Name = "Dịch vụ", BasicPrice = -.004m },
+            new() { Code = "DV_BAD", Name = "Dịch vụ", BasicPrice = 100.004m },
+            new() { Code = "DV_BAD", Name = "Dịch vụ", BasicPrice = 100.005m },
+            new() { Code = "DV_BAD", Name = "Dịch vụ", BasicPrice = 100.015m },
             new() { Code = "DV_BAD", Name = "Dịch vụ", BasicPrice = 100000000000000000m },
             new() { Code = " ", Name = "Dịch vụ", BasicPrice = 1m },
             new() { Code = new string('A', 21), Name = "Dịch vụ", BasicPrice = 1m }
@@ -75,7 +78,7 @@ public sealed class ServiceCatalogIntegrationTests
         await SeedHistoricalOrderAsync(fixture);
         var price = await Catalog(fixture).UpdateAsync("DV_TEST", new()
         {
-            Name = "Tên mới", BasicPrice = 200.015m, IsActive = false
+            Name = "Tên mới", BasicPrice = 200.02m, IsActive = false
         });
         Assert.True(price.Succeeded, price.Message);
         var ratio = await Catalog(fixture).UpdateSettingsAsync(new()
@@ -99,7 +102,7 @@ public sealed class ServiceCatalogIntegrationTests
         Assert.Equal(100m, Parse(priceLog.GiaTriCu!));
         Assert.Equal(200.02m, Parse(priceLog.GiaTriMoi));
         var ratioLog = Assert.Single(logs, x => x.LoaiQuyDinh == "TiLeTraTruoc");
-        Assert.Equal("1", ratioLog.MaDoiTuong);
+        Assert.Equal("THAMSO:1", ratioLog.MaDoiTuong);
         Assert.Equal(.5m, Parse(ratioLog.GiaTriCu!));
         Assert.Equal(.7m, Parse(ratioLog.GiaTriMoi));
         Assert.Equal("Theo quy định mới", ratioLog.GhiChu);

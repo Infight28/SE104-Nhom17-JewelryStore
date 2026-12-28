@@ -44,7 +44,7 @@ public sealed class SupplierService : ISupplierService
         if (!string.IsNullOrWhiteSpace(filter?.Keyword))
         {
             var keyword = filter.Keyword.Trim().ToLower();
-            var digits = ValidationHelpers.NormalizePhone(filter.Keyword);
+            var digits = ValidationHelpers.PhoneSearchDigits(filter.Keyword);
             query = query.Where(x => x.MaNCC.ToLower().Contains(keyword)
                 || x.TenNCC.ToLower().Contains(keyword)
                 || (x.SoDienThoai != null && (x.SoDienThoai.Contains(keyword)

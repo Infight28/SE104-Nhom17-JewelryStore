@@ -32,19 +32,22 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
     public async Task<AccountAdminResult> CreateAsync(
         AccountAdminActor actor, CreateEmployeeAccountRequest request, CancellationToken ct)
     {
-        var errors = EmployeeAccountRules.Validate(request).ToList();
-        if (errors.Count > 0) return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
-
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (!await ManagerStillAuthorizedAsync(actor, ct))
                 return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
+
+            var errors = EmployeeAccountRules.Validate(request).ToList();
+            if (errors.Count > 0)
+                return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
+
             if (await db.NguoiDungs.AnyAsync(x => x.MaNV == request.EmployeeId, ct))
                 errors.Add(new(nameof(request.EmployeeId), "Mã nhân viên đã tồn tại (kể cả tài khoản đã nghỉ việc)."));
             if (await db.NguoiDungs.AnyAsync(x => x.TenDangNhap == request.Username, ct))
                 errors.Add(new(nameof(request.Username), "Tên đăng nhập đã tồn tại."));
-            if (errors.Count > 0) return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
+            if (errors.Count > 0)
+                return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
 
             var user = new NguoiDung
             {
@@ -73,12 +76,12 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
     public async Task<AccountAdminResult> EditAsync(
         AccountAdminActor actor, string id, EditEmployeeAccountRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(id)) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (!await ManagerStillAuthorizedAsync(actor, ct))
                 return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
+            if (string.IsNullOrWhiteSpace(id)) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
             var user = await db.NguoiDungs.SingleOrDefaultAsync(x => x.MaNV == id, ct);
             if (user is null) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
             if (!EmployeeAccountRules.IsEmployeeRole(user.VaiTro))
@@ -97,6 +100,14 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
                 errors.Add(new(nameof(request.NewPassword), "Cần đặt mật khẩu mới khi đổi vai trò hoặc kích hoạt lại tài khoản."));
             if (!becomingActive && request.NewPassword is not null)
                 errors.Add(new(nameof(request.NewPassword), "Chỉ đặt mật khẩu mới cho tài khoản đang làm việc."));
+
+            var canHoldRevert = EmployeeAccountRules.CanHoldRevertRight(request.Role, request.Status);
+            var wasEligibleWithRevert = user.CoQuyenChuyenNguoc
+                && EmployeeAccountRules.CanHoldRevertRight(user.VaiTro, user.TinhTrang);
+            if (!canHoldRevert && request.CanRevertService && !wasEligibleWithRevert)
+                errors.Add(new(nameof(request.CanRevertService),
+                    "Chỉ nhân viên bán hàng đang làm việc mới được cấp quyền chuyển ngược tình trạng dịch vụ."));
+
             if (errors.Count > 0)
                 return AccountAdminResult.Fail(stale ? ServiceErrorCode.Conflict : ServiceErrorCode.ValidationError, errors.ToArray());
 
@@ -104,7 +115,7 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             user.TenDangNhap = request.Username;
             user.VaiTro = request.Role;
             user.TinhTrang = request.Status;
-            user.CoQuyenChuyenNguoc = request.CanRevertService;
+            user.CoQuyenChuyenNguoc = canHoldRevert && request.CanRevertService;
             if (wasActive && !becomingActive)
             {
                 // Rotate to an unknown password so cookies issued before deactivation can never revive.

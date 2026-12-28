@@ -73,7 +73,7 @@ public sealed class ServicePaymentIntegrationTests
         var created = await ServiceTestData.Orders(f).CreateAsync(ServiceTestData.OrderRequest(f));
         Assert.True(created.Succeeded, created.Message);
         var code = created.Data!.VoucherId;
-        foreach (var amount in new[] { 0m, -1m, .004m, decimal.MaxValue })
+        foreach (var amount in new[] { 0m, -1m, .004m, .005m, 50.004m, 50.005m, decimal.MaxValue })
             Assert.Equal(ServiceErrorCode.ValidationError,
                 (await ServiceTestData.Payments(f).CollectPaymentAsync(ServiceTestData.PaymentRequest(code, amount))).ErrorCode);
         var invalidMethod = ServiceTestData.PaymentRequest(code, 1m);

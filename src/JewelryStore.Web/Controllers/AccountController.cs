@@ -26,6 +26,7 @@ public sealed class AccountController(AccountAuthenticationService authenticatio
     [AllowAnonymous]
     [HttpPost]
     [EnableRateLimiting("login")]
+    [StaleLoginFormFilter]
     public async Task<IActionResult> Login(LoginViewModel model, CancellationToken ct)
     {
         if (!ModelState.IsValid) return View(model);

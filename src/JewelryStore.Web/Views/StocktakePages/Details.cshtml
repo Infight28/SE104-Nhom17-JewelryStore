@@ -8,6 +8,9 @@
     }
     var vn = CultureInfo.GetCultureInfo("vi-VN");
     string Qty(decimal value) => value.ToString("#,0.###", vn);
+    string Person(string? name, string? id) => string.IsNullOrWhiteSpace(id)
+        ? "—"
+        : string.IsNullOrWhiteSpace(name) ? id : $"{name} ({id})";
     ViewData["Title"] = "Phiếu kiểm kê " + r.VoucherCode;
 }
 <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span></div>
@@ -16,10 +19,14 @@
     <h2 class="card-title">Thông tin kiểm kê <span class="badge no-print @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>
     <div class="form-grid detail-meta">
         <div><strong>Số phiếu:</strong> @r.VoucherCode</div><div><strong>Ngày kiểm kê:</strong> @r.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</div>
-        <div><strong>Người thực hiện:</strong> @r.CreatorName (@r.CreatorId)</div><div><strong>Người xác nhận:</strong> @(r.ConfirmedBy ?? "—")</div>
+        <div><strong>Người thực hiện:</strong> @Person(r.CreatorName, r.CreatorId)</div><div><strong>Người xác nhận:</strong> @Person(r.ConfirmedByName, r.ConfirmedBy)</div>
         <div><strong>Ngày xác nhận:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Trạng thái:</strong> @r.ConfirmationStatus</div>
         <div><strong>Ghi chú:</strong> @(r.Note ?? "—")</div>
     </div>
+    @if (Model.PendingBlockedByClosedPeriod)
+    {
+        <p class="muted no-print">Kỳ kế toán của phiếu hoặc kỳ hiện tại đã chốt hoặc khóa nên không thể xác nhận phiếu kiểm kê này.</p>
+    }
     @if (Model.CanConfirm)
     {
         <form class="no-print form-actions" asp-action="Confirm" asp-route-code="@r.VoucherCode" method="post" onsubmit="return confirm('Xác nhận phiếu kiểm kê? Thao tác này không thay đổi tồn kho.');">
