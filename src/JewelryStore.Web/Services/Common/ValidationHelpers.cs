@@ -31,6 +31,13 @@ public static partial class ValidationHelpers
         return digits;
     }
 
+    /// <summary>
+    /// Phần số để so với số điện thoại khi tìm kiếm. Từ khóa có chữ là mã hoặc tên (ví dụ "NCC01"),
+    /// không lấy phần số của nó để so với số điện thoại.
+    /// </summary>
+    public static string PhoneSearchDigits(string? keyword) =>
+        keyword is null || keyword.Any(char.IsLetter) ? string.Empty : NormalizePhone(keyword);
+
     public static bool IsValidVietnamPhone(string? raw, bool required)
     {
         var trimmed = (raw ?? string.Empty).Trim();

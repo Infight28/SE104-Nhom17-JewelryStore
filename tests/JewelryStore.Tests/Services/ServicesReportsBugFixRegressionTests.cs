@@ -244,6 +244,9 @@ public sealed class ServicesReportsBugFixRegressionTests
         Assert.DoesNotContain("\r", apiReceipt.GhiChu);
 
         // MVC Deliver & Revert with 500 normalized CRLF strings succeed and persist normalized LF.
+        // Notes are appended, so the line note is cleared first to leave room for a full-length one.
+        await factory.Database.OpenContext().CtPhieuDichVus.Where(x => x.MaChiTiet == line.MaChiTiet)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.GhiChu, (string?)null));
         AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(sales, $"/service-vouchers/DV_CRLF_UI/lines/{line.MaChiTiet}/deliver",
             new Dictionary<string, string> { ["note"] = crlf500 }, "/service-vouchers/DV_CRLF_UI/details"));
         var deliveredLine = await factory.Database.OpenContext().CtPhieuDichVus.AsNoTracking().SingleAsync(x => x.MaChiTiet == line.MaChiTiet);
@@ -251,6 +254,8 @@ public sealed class ServicesReportsBugFixRegressionTests
         Assert.Equal(500, deliveredLine.GhiChu!.Length);
         Assert.DoesNotContain("\r", deliveredLine.GhiChu);
 
+        await factory.Database.OpenContext().CtPhieuDichVus.Where(x => x.MaChiTiet == line.MaChiTiet)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.GhiChu, (string?)null));
         AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(sales, $"/service-vouchers/DV_CRLF_UI/lines/{line.MaChiTiet}/revert",
             new Dictionary<string, string> { ["reason"] = crlf500, ["note"] = crlf500 }, "/service-vouchers/DV_CRLF_UI/details"));
         var revertedHistory = await factory.Database.OpenContext().LichSuTinhTrangs.AsNoTracking()

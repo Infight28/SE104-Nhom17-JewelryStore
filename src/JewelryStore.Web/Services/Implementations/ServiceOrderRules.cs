@@ -25,6 +25,26 @@ internal static class ServiceOrderRules
     internal static string? OptionalText(string? value) => string.IsNullOrWhiteSpace(value)
         ? null
         : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+
+    // CT_PHIEUDICHVU.GhiChu là NVARCHAR(500).
+    internal const int MaxLineNoteLength = 500;
+
+    internal static string? AppendNote(string? current, string? added) =>
+        string.IsNullOrEmpty(current) ? added
+        : string.IsNullOrEmpty(added) ? current
+        : $"{current}\n{added}";
+
+    internal static string NoteTooLongMessage(string? current, string? added)
+    {
+        // Trừ 1 ký tự xuống dòng ngăn cách hai ghi chú.
+        var available = MaxLineNoteLength - (current?.Length ?? 0) - 1;
+        return available > 0
+            ? $"Ghi chú mới được nối vào ghi chú đã có của hạng mục, tổng cộng không quá {MaxLineNoteLength} ký tự. " +
+              $"Ghi chú mới dài {added?.Length ?? 0} ký tự, chỉ còn được nhập tối đa {available} ký tự. Tình trạng chưa được cập nhật."
+            : $"Ghi chú đã có của hạng mục đã đạt giới hạn {MaxLineNoteLength} ký tự. " +
+              "Hãy để trống ghi chú mới rồi thực hiện lại. Tình trạng chưa được cập nhật.";
+    }
+
     internal static bool FitsMoney(decimal value) => value is >= 0m and <= MaxMoney;
 
     internal static async Task<ServiceResult> ValidateSalesStaffAsync(ApplicationDbContext db, ActorContext actor, CancellationToken ct)

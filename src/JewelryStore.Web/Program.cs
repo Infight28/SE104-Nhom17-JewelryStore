@@ -69,6 +69,9 @@ if (!app.Environment.IsDevelopment())
 
 // Production: bật HTTPS tại hosting/reverse-proxy; demo local chạy HTTP không bị lỗi cert.
 app.UseStaticFiles();
+// Lỗi không có nội dung (404, 400...) trên trang web hiện trang thông báo thay vì trang trắng. API giữ nguyên phản hồi.
+app.UseWhen(context => !AccountCookieEvents.IsApiRequest(context.Request),
+    pages => pages.UseStatusCodePagesWithReExecute("/Home/StatusPage"));
 app.UseRouting();
 
 app.UseAuthentication();

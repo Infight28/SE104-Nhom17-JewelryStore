@@ -49,7 +49,7 @@
             @for (var i = 0; i < rows.Length; i++)
             {
                 var row = rows[i];
-                <tr><td>@(i+1)</td><td class="code-mono">@row.Order.VoucherId</td><td>@row.Order.CustomerName<br /><span class="muted">@row.Order.CustomerPhone</span></td><td>@row.Line.ServiceTypeName<br /><span class="muted">@row.Line.ItemDescription</span></td><td>@row.Line.DeliveryDate.ToString("dd/MM/yyyy")</td><td><span class="badge @(row.Line.LineStatus == "Đã giao" ? "badge-success" : "badge-muted")">@row.Line.LineStatus</span></td><td>@row.Line.Note</td><td><a asp-action="Details" asp-route-code="@row.Order.VoucherId" class="btn btn-outline btn-sm">Xem phiếu</a></td></tr>
+                <tr><td>@(i+1)</td><td class="code-mono">@row.Order.VoucherId</td><td>@row.Order.CustomerName<br /><span class="muted">@row.Order.CustomerPhone</span></td><td>@row.Line.ServiceTypeName<br /><span class="muted">@row.Line.ItemDescription</span></td><td>@row.Line.DeliveryDate.ToString("dd/MM/yyyy")</td><td><span class="badge @(row.Line.LineStatus == "Đã giao" ? "badge-success" : "badge-muted")">@row.Line.LineStatus</span></td><td style="white-space:pre-line;">@row.Line.Note</td><td><a asp-action="Details" asp-route-code="@row.Order.VoucherId" class="btn btn-outline btn-sm">Xem phiếu</a></td></tr>
             }
             </tbody></table></div>
         }

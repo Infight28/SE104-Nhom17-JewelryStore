@@ -78,7 +78,7 @@ public sealed class PurchaseService : IPurchaseService
         if (!string.IsNullOrWhiteSpace(filter?.Keyword))
         {
             var keyword = filter.Keyword.Trim();
-            var digits = ValidationHelpers.NormalizePhone(keyword);
+            var digits = ValidationHelpers.PhoneSearchDigits(keyword);
             query = query.Where(r => r.SoPhieuMua.Contains(keyword)
                 || r.MaNCC.Contains(keyword)
                 || r.NhaCungCap.TenNCC.Contains(keyword)

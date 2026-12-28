@@ -39,6 +39,10 @@ public sealed class AccountCookieEvents(ApplicationDbContext db) : CookieAuthent
             context.Response.StatusCode = StatusCodes.Status401Unauthorized;
             return Task.CompletedTask;
         }
+        // Sau khi đăng nhập, trình duyệt quay lại bằng GET. Địa chỉ của POST (đăng xuất, duyệt, thu tiền...) không mở
+        // được bằng GET nên không đưa vào ReturnUrl; người dùng về trang tổng quan.
+        if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+            context.RedirectUri = context.Request.PathBase + context.Options.LoginPath;
         return base.RedirectToLogin(context);
     }
 
@@ -52,6 +56,7 @@ public sealed class AccountCookieEvents(ApplicationDbContext db) : CookieAuthent
         return base.RedirectToAccessDenied(context);
     }
 
-    private static bool IsApiRequest(HttpRequest request) => request.Path.StartsWithSegments("/api")
+    /// <summary>Yêu cầu do JavaScript gọi: trả mã trạng thái, không chuyển trang và không kèm trang HTML.</summary>
+    internal static bool IsApiRequest(HttpRequest request) => request.Path.StartsWithSegments("/api")
         || request.Path.Equals("/Account/Antiforgery", StringComparison.OrdinalIgnoreCase);
 }

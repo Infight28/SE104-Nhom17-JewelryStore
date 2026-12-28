@@ -35,8 +35,7 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
         if (!string.IsNullOrWhiteSpace(filter?.Query))
         {
             var term = filter.Query.Trim();
-            // Có chữ thì là mã phiếu hoặc tên, không lấy phần số của nó để so với số điện thoại.
-            var phone = term.Any(char.IsLetter) ? "" : ValidationHelpers.NormalizePhone(term);
+            var phone = ValidationHelpers.PhoneSearchDigits(term);
             query = query.Where(x => x.SoPhieuDV.Contains(term) || x.TenKhachHang.Contains(term) || (phone != "" && x.SoDienThoai.Contains(phone)));
         }
         if (filter?.ProgressStatus == ServiceOrderRules.Completed)
@@ -173,7 +172,10 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
                 return ServiceResult<ServiceOrderDto>.Conflict("Tình trạng dòng đã thay đổi; hãy tải lại trước khi thao tác.");
             if (await db.LichSuTinhTrangs.AnyAsync(x => x.MaChiTiet == lineId && x.ThoiDiemCapNhat > now, ct))
                 return ServiceResult<ServiceOrderDto>.Validation("Thời điểm cập nhật không được trước lịch sử đã ghi nhận.");
-            var updatedNote = note ?? line.GhiChu;
+            // Nối vào ghi chú đã có (ghi chú lúc tiếp nhận, các lần giao/chuyển ngược trước), không ghi đè.
+            var updatedNote = ServiceOrderRules.AppendNote(line.GhiChu, note);
+            if (updatedNote?.Length > ServiceOrderRules.MaxLineNoteLength)
+                return ServiceResult<ServiceOrderDto>.Validation(ServiceOrderRules.NoteTooLongMessage(line.GhiChu, note));
             var changed = await db.CtPhieuDichVus.Where(x => x.MaChiTiet == lineId && x.SoPhieuDV == code && x.TinhTrang == oldStatus)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.TinhTrang, newStatus).SetProperty(x => x.GhiChu, updatedNote), ct);
             if (changed != 1) return ServiceResult<ServiceOrderDto>.Conflict("Dòng dịch vụ vừa được cập nhật bởi yêu cầu khác.");
