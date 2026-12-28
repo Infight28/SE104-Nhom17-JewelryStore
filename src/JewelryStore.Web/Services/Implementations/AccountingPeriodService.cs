@@ -83,6 +83,26 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
         if (periods.Any(x => x.TrangThai != "Mở" && x.Nam * 12 + x.Thang > monthIndex))
             return ServiceResult<AccountingPeriodDto>.Conflict("Đã có kỳ sau được chốt; không chốt ngược thứ tự làm thay đổi tồn đầu kỳ đã lưu.");
 
+        // Chỉ xét sau kỳ chốt gần nhất: tháng đã bị bỏ qua trước đó không chốt được nữa, không để nó chặn mãi các kỳ sau.
+        var openFrom = periods.Where(x => x.TrangThai != "Mở")
+            .Select(x => new DateTime(x.Nam, x.Thang, 1).AddMonths(1)).DefaultIfEmpty(DateTime.MinValue).Max();
+        var pendingStocktake = await db.PhieuKiemKes.AsNoTracking()
+            .Where(x => x.TrangThaiXacNhan == "Chờ xác nhận" && x.NgayKiemKe >= openFrom && x.NgayKiemKe < start.AddMonths(1))
+            .OrderBy(x => x.NgayKiemKe).Select(x => x.SoPhieuKK).FirstOrDefaultAsync(cancellationToken);
+        if (pendingStocktake is not null)
+            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu kiểm kê {pendingStocktake} còn chờ xác nhận; hãy xác nhận trước khi chốt vì sau khi chốt sẽ không xác nhận được.");
+        var pendingPurchase = await db.PhieuMuaHangs.AsNoTracking()
+            .Where(x => x.TrangThaiXuLy == "Chờ duyệt" && x.NgayLap >= openFrom && x.NgayLap < start.AddMonths(1))
+            .OrderBy(x => x.NgayLap).Select(x => x.SoPhieuMua).FirstOrDefaultAsync(cancellationToken);
+        if (pendingPurchase is not null)
+            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu mua {pendingPurchase} còn chờ duyệt; hãy duyệt hoặc từ chối trước khi chốt vì sau khi chốt sẽ không xử lý được.");
+        var skipped = await db.PhieuBanHangs.Where(x => x.NgayLap >= openFrom && x.NgayLap < start).Select(x => (DateTime?)x.NgayLap)
+            .Concat(db.PhieuMuaHangs.Where(x => x.TrangThaiXuLy == "Đã duyệt" && x.NgayXuLy >= openFrom && x.NgayXuLy < start).Select(x => x.NgayXuLy))
+            .Concat(db.ThuTienDichVus.Where(x => x.NgayThu >= openFrom && x.NgayThu < start).Select(x => (DateTime?)x.NgayThu))
+            .MinAsync(cancellationToken);
+        if (skipped is not null)
+            return ServiceResult<AccountingPeriodDto>.Conflict($"Tháng {skipped:MM'/'yyyy} có giao dịch nhưng chưa chốt; hãy chốt lần lượt từ tháng đó.");
+
         var inventory = await InventoryQueries.ReadLiveAsync(db, start, start.AddMonths(1), cancellationToken);
         var unitRules = await db.SanPhams.AsNoTracking().Select(x => new { x.MaSP, x.LoaiSanPham.DonViTinh.ChoPhepSoLe })
             .ToDictionaryAsync(x => x.MaSP, x => x.ChoPhepSoLe, cancellationToken);

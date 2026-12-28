@@ -45,6 +45,7 @@
                     <span asp-validation-for="Input.Amount" class="field-validation-error"></span>
                     @if (Model.PriceLocked) { <p class="muted">Giá mua sau giao dịch chỉ cập nhật qua phiếu mua hợp lệ.</p> }
                     else if (Model.Kind == "types") { <p class="muted">Ví dụ: 10 là 10%. Tối đa 4 chữ số thập phân.</p> }
+                    else if (Model.Kind == "services") { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Gõ 100000 hoặc 100.000 đều được.</p> }
                     else { <p class="muted">Số tiền không âm, tối đa 2 chữ số thập phân. Không nhập dấu phân cách hàng nghìn.</p> }
                 </div>
             }

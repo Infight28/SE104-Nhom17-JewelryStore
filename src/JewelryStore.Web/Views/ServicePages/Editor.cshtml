@@ -54,7 +54,7 @@
             <div class="form-group"><strong>Tổng trả trước</strong><span id="service-prepaid">—</span></div>
             <div class="form-group"><strong>Tổng còn lại ban đầu</strong><span id="service-remaining">—</span></div>
         </div>
-        <p class="muted">Số lượng là số nguyên dương. Tiền có tối đa hai chữ số thập phân, không nhập dấu tách hàng nghìn. Hệ thống kiểm tra lại đơn giá và tỷ lệ trả trước tại thời điểm lưu.</p>
+        <p class="muted">Số lượng là số nguyên dương. Tiền có tối đa hai chữ số thập phân; gõ 100000 hoặc 100.000 đều được. Hệ thống kiểm tra lại đơn giá và tỷ lệ trả trước tại thời điểm lưu.</p>
         <p id="service-form-message" aria-live="polite" class="muted"></p>
         <div class="form-actions"><a class="btn btn-outline" asp-action="Index">Đóng</a><button type="submit" class="btn btn-primary" disabled="@(!Model.CanSave)">Lưu phiếu dịch vụ</button></div>
     </section>

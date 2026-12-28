@@ -157,6 +157,31 @@ public sealed class ServicePageIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task MoneyTypedWithThousandsDotsIsStoredInFull()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        await SeedAsync(factory);
+        using var sales = await BrowserAsync(factory, "BAN_TEST");
+        const string code = "DV_DOTS_UI";
+        var fields = OrderFields(factory, code, "TD_DOTS_FIRST");
+        fields["Input.Lines[0].ExtraCost"] = "20.000";
+        fields["Input.Lines[0].PrepaidAmount"] = "84.000,00";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(sales, Page + "/create", fields, Page + "/create"));
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(sales, Page + "/" + code + "/collect",
+            PaymentFields(factory, "TD_DOTS_REST", "36.000"), Details(code)));
+        var db = factory.Database.OpenContext();
+        Assert.Equal(20000m, (await db.CtPhieuDichVus.AsNoTracking().SingleAsync(x => x.SoPhieuDV == code)).ChiPhiRieng);
+        Assert.Equal([36000m, 84000m], await db.ThuTienDichVus.AsNoTracking().Where(x => x.SoPhieuDV == code)
+            .Select(x => x.SoTienThu).OrderBy(x => x).ToArrayAsync());
+
+        using var manager = await BrowserAsync(factory, "QL_TEST");
+        const string edit = "/catalog/services/" + ServiceCode + "/edit";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, edit, new Dictionary<string,string>
+        { ["Input.Name"] = "Danh bong test", ["Input.Amount"] = "150.000", ["Input.IsActive"] = "true" }, edit));
+        Assert.Equal(150000m, (await db.DichVus.AsNoTracking().SingleAsync(x => x.MaDichVu == ServiceCode)).DonGiaCoBan);
+    }
+
+    [SqlServerFact]
     public async Task DeliveryAndReversalRecordHistoryAndRespectIndependentPermission()
     {
         await using var factory = await AuthWebFactory.CreateAsync();

@@ -5,6 +5,12 @@
     const lines = document.getElementById('service-lines');
     const template = document.getElementById('service-line-template');
     const maxMoney = 9999999999999999999n; // decimal(19,2) expressed in cents
+    // Số người dùng gõ, cùng quy tắc với TypedNumber.cs: "100.000" là một trăm nghìn. Không dùng cho data-price, data-ratio.
+    function typed(text) {
+        const raw = text.trim();
+        const plain = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(raw) ? raw.replaceAll('.', '') : raw;
+        return /[.,]\d{3,}$/.test(plain) ? '' : plain;
+    }
     // Parse fixed point values without float arithmetic. A comma may be a decimal separator, never a thousands separator.
     function scaled(text, places, max) {
         const normalized = String(text ?? '').trim().replace(',', '.');
@@ -23,10 +29,10 @@
     function evaluate(row) {
         const service = field(row, 'ServiceTypeId');
         const base = service.value ? scaled(service.selectedOptions[0]?.dataset.price, 2, maxMoney) : null;
-        const extra = scaled(field(row, 'ExtraCost').value, 2, maxMoney);
+        const extra = scaled(typed(field(row, 'ExtraCost').value), 2, maxMoney);
         const rawQuantity = field(row, 'Quantity').value.trim();
         const qty = /^\d+$/.test(rawQuantity) ? scaled(rawQuantity, 0, 2147483647n) : null;
-        const prepay = scaled(field(row, 'PrepaidAmount').value, 2, maxMoney);
+        const prepay = scaled(typed(field(row, 'PrepaidAmount').value), 2, maxMoney);
         const unit = base !== null && extra !== null && base + extra <= maxMoney ? base + extra : null;
         const total = unit !== null && qty !== null && qty > 0n && unit * qty <= maxMoney ? unit * qty : null;
         const minimum = ratio !== null && total !== null ? (ratio * total + 9999n) / 10000n : null;

@@ -52,6 +52,10 @@
                 <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
             </div>
         </div>
+        <div class="form-group">
+            <label><input asp-for="CanRevertService" /> Được chuyển ngược tình trạng dịch vụ (Đã giao → Chưa giao)</label>
+            <small class="muted">Có hiệu lực ngay khi lưu, không cần đăng nhập lại. Mỗi lần chuyển ngược vẫn phải nhập lý do.</small>
+        </div>
         <p class="muted">Để trống mật khẩu nếu chỉ sửa tên/họ tên. Khi đổi vai trò của tài khoản đang làm việc hoặc kích hoạt lại, phải nhập mật khẩu mới. Khi ngừng sử dụng, để trống mật khẩu; phiên đăng nhập cũ sẽ bị thu hồi. Các chứng từ đã lập được giữ nguyên.</p>
         <div class="form-actions">
             <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Đóng</a>

@@ -308,12 +308,15 @@ public sealed class ServiceOrderIntegrationTests
         await using var f = await TestDatabase.CreateAsync();
         await ServiceTestData.SeedAsync(f);
         Assert.True((await ServiceTestData.Orders(f).CreateAsync(ServiceTestData.OrderRequest(f))).Succeeded);
-        foreach (var term in new[] { "Khách dịch vụ", "0901234567" })
+        foreach (var term in new[] { "Khách dịch vụ", "0901234567", "+84901234567", "+84 901 234 567", "0901 234 567", "090.123.4567", "234 567" })
         {
             var result = await ServiceTestData.Orders(f).SearchAsync(new() { Query = term });
             Assert.True(result.Succeeded, result.Message);
             Assert.Single(result.Data!);
         }
+        // Không có chữ số thì không được khớp mọi số điện thoại; mã phiếu sai không được khớp nhầm theo phần số.
+        foreach (var term in new[] { "( )", "0901 234 568", "DV_0901234567" })
+            Assert.Empty((await ServiceTestData.Orders(f).SearchAsync(new() { Query = term })).Data!);
         var invalid = await ServiceTestData.Orders(f).SearchAsync(new() { FromDate = f.Clock.Today, ToDate = f.Clock.Today.AddDays(-1) });
         Assert.Equal(ServiceErrorCode.ValidationError, invalid.ErrorCode);
     }

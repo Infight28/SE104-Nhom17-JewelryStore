@@ -49,6 +49,9 @@ public sealed class EditEmployeeViewModel : EmployeeAccountFields
     [StringLength(64, MinimumLength = 64)]
     public string Version { get; set; } = "";
 
+    // QĐ11: a per-account right, independent of the role.
+    public bool CanRevertService { get; set; }
+
     [StringLength(128, MinimumLength = 6, ErrorMessage = "Mật khẩu mới phải có từ 6 đến 128 ký tự.")]
     [DataType(DataType.Password)]
     public string? NewPassword { get; set; }
