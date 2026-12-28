@@ -67,7 +67,7 @@ public sealed class ServiceOrderIntegrationTests
         await ServiceTestData.SeedAsync(f);
         var request = ServiceTestData.OrderRequest(f);
         request.CustomerPhone = "+84 901 234 567";
-        request.Lines[0].ExtraCost = .005m;
+        request.Lines[0].ExtraCost = .010m;
         request.Lines[0].ItemDescription = "Nhẫn vàng khắc A";
         request.Lines[0].IntakeCondition = "Xước nhẹ mặt trong";
         var result = await ServiceTestData.Orders(f).CreateAsync(request);
@@ -153,7 +153,8 @@ public sealed class ServiceOrderIntegrationTests
         [
             r => r.CustomerName = " \t\r\n ", r => r.CustomerPhone = "abc0901234567",
             r => r.Lines = [], r => r.Lines[0].Quantity = 0,
-            r => r.Lines[0].ExtraCost = -.001m, r => r.Lines[0].PrepaidAmount = -1m,
+            r => r.Lines[0].ExtraCost = -.001m, r => r.Lines[0].ExtraCost = .004m, r => r.Lines[0].ExtraCost = .005m,
+            r => r.Lines[0].PrepaidAmount = -1m, r => r.Lines[0].PrepaidAmount = 50.014m, r => r.Lines[0].PrepaidAmount = 50.015m,
             r => r.Lines[0].PrepaidAmount = 100.02m, r => r.Lines[0].DeliveryDate = f.Clock.Today.AddDays(-1),
             r => r.Lines[0].ItemDescription = "Có món đồ nhưng thiếu tình trạng",
             r => { r.Lines[0].ItemDescription = "Nhẫn"; r.Lines[0].IntakeCondition = "Tốt"; r.Lines[0].Quantity = 2; },
@@ -248,6 +249,7 @@ public sealed class ServiceOrderIntegrationTests
         Assert.Equal("Đã giao", history[0].NewStatus);
         Assert.Equal("Giao nhầm trạng thái", history[1].Reason);
         Assert.Equal("BAN_TEST", history[1].EmployeeId);
+        Assert.Equal("BAN_TEST", history[1].EmployeeName);
         Assert.Equal(2, await check.CtPhieuDichVus.CountAsync());
         Assert.Equal(1, await check.ThuTienDichVus.CountAsync());
     }

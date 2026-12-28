@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Inventory;
@@ -23,6 +24,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
     IInventoryService inventory) : Controller
 {
     private static readonly CultureInfo Vn = CultureInfo.GetCultureInfo("vi-VN");
+    private static readonly Regex PlainDecimalRegex = new(@"^[0-9]+([.,][0-9]+)?$", RegexOptions.Compiled);
     private const decimal MaxMoney = 99999999999999999.99m;
     private const decimal MaxProfitPercent = 99999.9999m;
 
@@ -108,9 +110,9 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         var allUnits = await units.GetAllAsync(ct);
         var page = new StockLookupPageViewModel(query, productTypeId, level, productTypes, [])
         { Units = allUnits, UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText };
-        var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua");
-        var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận");
-        var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn");
+        var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua", allowGrouping: true);
+        var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận", allowGrouping: false);
+        var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn", allowGrouping: true);
         if (state is not ("all" or "active" or "inactive")) ModelState.AddModelError("", "Tình trạng sản phẩm không hợp lệ.");
         if (unit.Length > 0 && !allUnits.Any(u => string.Equals(u.Id, unit, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("", "Đơn vị tính không hợp lệ.");
         if (!ModelState.IsValid) return View(page);
@@ -127,15 +129,27 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
             (!amount.HasValue || p.CurrentStock == amount.Value)).ToArray() });
     }
 
-    private decimal? StockNumber(string text, int scale, decimal max, string label)
+    private decimal? StockNumber(string text, int scale, decimal max, string label, bool allowGrouping)
     {
         if (text.Length == 0) return null;
-        var raw = text.Replace(',', '.');
-        if (raw.Length <= 32 && raw.All(c => char.IsAsciiDigit(c) || c == '.') &&
-            decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
-            value >= 0m && value <= max && decimal.Round(value, scale) == value) return value;
+        var parsed = allowGrouping
+            ? TypedNumber.TryParse(text, scale, max, out var value)
+            : TryPlainDecimal(text, scale, max, out value);
+        if (parsed) return value;
         ModelState.AddModelError("", $"{label} không hợp lệ. Nhập số không âm, tối đa {scale} chữ số thập phân.");
         return null;
+    }
+
+    private static bool TryPlainDecimal(string? input, int scale, decimal max, out decimal value)
+    {
+        value = 0m;
+        var text = (input ?? "").Trim();
+        if (text.Length is 0 or > 32 || !PlainDecimalRegex.IsMatch(text)) return false;
+        var normalized = text.Replace(',', '.');
+        var sep = normalized.IndexOf('.');
+        if (sep >= 0 && normalized.Length - sep - 1 > scale) return false;
+        return decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+            && value >= 0m && value.Scale <= scale && value <= max;
     }
 
     [Authorize(Roles = AuthConstants.Manager)]
@@ -276,19 +290,42 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
             if (input.Phone?.Length > 20 || !ValidationHelpers.IsValidVietnamPhone(input.Phone, required: false))
                 ModelState.AddModelError("Input.Phone", "Số điện thoại không hợp lệ.");
         }
+        if (kind == "units")
+        {
+            if (ModelState.TryGetValue("Input.AllowDecimal", out var allowState) && allowState.Errors.Count > 0)
+            {
+                allowState.Errors.Clear();
+                allowState.Errors.Add("Giá trị cho phép số lượng lẻ không hợp lệ.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.AllowDecimal");
+        }
+
+        if (isEdit && HasStatus(kind))
+        {
+            if (ModelState.TryGetValue("Input.IsActive", out var activeState) && activeState.Errors.Count > 0)
+            {
+                activeState.Errors.Clear();
+                activeState.Errors.Add("Giá trị tình trạng không hợp lệ.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.IsActive");
+        }
+
         if (kind is not ("products" or "types" or "services")) return 0m;
-        // Accept one decimal separator, no grouping or exponent. Client and server agree across locales.
-        // Riêng đơn giá dịch vụ nhận cả "100.000" như các biểu mẫu dịch vụ.
-        var raw = (input.Amount ?? "").Trim().Replace(',', '.');
-        var amount = 0m;
-        if (kind == "services" ? !TypedNumber.TryParse(input.Amount, 2, MaxMoney, out amount)
-            : raw.Length > 32 || !decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount)
-            || amount < 0 || amount > (kind == "types" ? MaxProfitPercent : MaxMoney)
-            || Math.Round(amount, kind == "types" ? 4 : 2) != amount)
+        // Tiền (sản phẩm & dịch vụ) dùng chung TypedNumber ("100.000" là một trăm nghìn); tỷ lệ lợi nhuận dùng số thập phân thuần.
+        var validAmount = kind == "types"
+            ? TryPlainDecimal(input.Amount, 4, MaxProfitPercent, out var amount)
+            : TypedNumber.TryParse(input.Amount, 2, MaxMoney, out amount);
+        if (!validAmount)
         {
             ModelState.AddModelError("Input.Amount", kind == "types"
                 ? "Nhập phần trăm không âm, tối đa 4 chữ số thập phân, trong giới hạn cho phép. Ví dụ 10 cho 10%."
-                : "Nhập số tiền không âm, tối đa 2 chữ số thập phân, trong giới hạn cho phép.");
+                : "Nhập số tiền không âm, tối đa 2 chữ số thập phân, trong giới hạn cho phép. Gõ 100000 hoặc 100.000 đều được.");
             return 0m;
         }
         return amount;
@@ -299,14 +336,32 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         ? ServiceResult<Loaded>.Ok(map(source.Data!))
         : ServiceResult<Loaded>.Fail(source.ErrorCode, source.Errors.ToArray());
 
-    private async Task<ServiceResult<Loaded>> LoadAsync(string kind, string id, CancellationToken ct) => kind switch
+    private async Task<ServiceResult<Loaded>> LoadAsync(string kind, string id, CancellationToken ct)
     {
-        "units" => Convert(await units.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, AllowDecimal = x.AllowDecimal })),
-        "types" => Convert(await types.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.UnitId, Amount = Number(x.ProfitRate * 100m) })),
-        "products" => Convert(await products.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.ProductTypeId, Amount = Number(x.PurchasePrice), IsActive = x.IsActive }, x.HasTransactions)),
-        "suppliers" => Convert(await suppliers.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Address = x.Address, Phone = x.Phone, IsActive = x.IsActive })),
-        _ => Convert(await services.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Amount = Number(x.BasicPrice), IsActive = x.IsActive }))
-    };
+        if (kind == "products")
+        {
+            var loaded = await products.GetByIdAsync(id, ct);
+            if (!loaded.Succeeded || loaded.Data is null)
+                return ServiceResult<Loaded>.Fail(loaded.ErrorCode, loaded.Errors.ToArray());
+            var priceLocked = await products.IsPurchasePriceLockedAsync(id, ct);
+            return ServiceResult<Loaded>.Ok(new(
+                new CatalogPageInput
+                {
+                    Name = loaded.Data.Name,
+                    ReferenceId = loaded.Data.ProductTypeId,
+                    Amount = Number(loaded.Data.PurchasePrice),
+                    IsActive = loaded.Data.IsActive
+                },
+                priceLocked));
+        }
+        return kind switch
+        {
+            "units" => Convert(await units.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, AllowDecimal = x.AllowDecimal })),
+            "types" => Convert(await types.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.UnitId, Amount = Number(x.ProfitRate * 100m) })),
+            "suppliers" => Convert(await suppliers.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Address = x.Address, Phone = x.Phone, IsActive = x.IsActive })),
+            _ => Convert(await services.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Amount = Number(x.BasicPrice), IsActive = x.IsActive }))
+        };
+    }
 
     private async Task<IActionResult> EditorAsync(string kind, string? id, CatalogPageInput input, bool priceLocked, CancellationToken ct)
     {

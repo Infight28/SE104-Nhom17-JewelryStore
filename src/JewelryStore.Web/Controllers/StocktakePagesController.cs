@@ -23,11 +23,19 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
     private string Today => clock.Today.ToString("yyyy-MM-dd", Invariant);
 
     [HttpGet("")]
-    public async Task<IActionResult> Index([FromQuery] StocktakeFilterRequest filter, CancellationToken ct)
+    public async Task<IActionResult> Index([FromQuery] string? query, [FromQuery] string? confirmationStatus,
+        [FromQuery] string? fromDate, [FromQuery] string? toDate, CancellationToken ct)
     {
+        var parsedFrom = ParseFilterDate(fromDate, "Từ ngày không hợp lệ.");
+        var parsedTo = ParseFilterDate(toDate, "Đến ngày không hợp lệ.");
+        var filter = new StocktakeFilterRequest
+        {
+            Query = string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
+            ConfirmationStatus = string.IsNullOrWhiteSpace(confirmationStatus) ? null : confirmationStatus.Trim(),
+            FromDate = parsedFrom,
+            ToDate = parsedTo
+        };
         IReadOnlyList<StocktakeDto> rows = [];
-        if (filter.FromDate is { Year: < 2000 or > 2100 } || filter.ToDate is { Year: < 2000 or > 2100 })
-            ModelState.AddModelError("", "Ngày tra cứu phải thuộc giai đoạn 2000–2100.");
         if (ModelState.IsValid)
         {
             var result = await stocktakes.SearchAsync(filter, ct);
@@ -57,7 +65,8 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
         var dateValid = DateOnly.TryParseExact(input.StocktakeDate, "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var date);
         if (!dateValid || date != clock.Today)
             ModelState.AddModelError("", "Chỉ kiểm kê tại thời điểm hiện tại, không lập hồi tố hoặc ngày tương lai.");
-        if (input.Note?.Trim().Length > 255) ModelState.AddModelError("", "Ghi chú tối đa 255 ký tự.");
+        var note = NormalizeOptionalText(input.Note);
+        if (note?.Length > 255) ModelState.AddModelError("", "Ghi chú tối đa 255 ký tự.");
         var lines = new List<StocktakeLineRequest>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (input.Lines is null || input.Lines.Count == 0) ModelState.AddModelError("", "Phiếu phải có ít nhất một sản phẩm.");
@@ -69,8 +78,9 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
                 ModelState.AddModelError("", $"Dòng {i + 1}: chọn mã sản phẩm hợp lệ, không được lặp.");
             if (!TypedNumber.TryParse(l.ActualQuantity, 3, MaxQuantity, out var quantity))
                 ModelState.AddModelError("", $"Dòng {i + 1}: tồn thực tế phải không âm và có tối đa 3 chữ số thập phân; viết 1500 hoặc 1,5, không viết 1.500.");
-            if (l.Reason?.Trim().Length > 255) ModelState.AddModelError("", $"Dòng {i + 1}: lý do tối đa 255 ký tự.");
-            lines.Add(new() { ProductId = id, ActualQuantity = quantity, Reason = l.Reason });
+            var reason = NormalizeOptionalText(l.Reason);
+            if (reason?.Length > 255) ModelState.AddModelError("", $"Dòng {i + 1}: lý do tối đa 255 ký tự.");
+            lines.Add(new() { ProductId = id, ActualQuantity = quantity, Reason = reason });
         }
         if (ModelState.IsValid)
         {
@@ -80,7 +90,7 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
                 // SystemQuantity and Difference are deliberately not accepted from the client.
                 var result = await stocktakes.CreateAsync(new CreateStocktakeRequest
                 {
-                    VoucherCode = input.VoucherCode!, StocktakeDate = date, Note = input.Note, Lines = lines
+                    VoucherCode = input.VoucherCode!, StocktakeDate = date, Note = note, Lines = lines
                 }, ct);
                 if (result.Succeeded && result.Data is not null)
                 {
@@ -102,11 +112,17 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
         var result = await stocktakes.GetByIdAsync(code, ct);
         if (!result.Succeeded || result.Data is null) return ReadFailure(result);
         var r = result.Data;
-        var canConfirm = User.IsInRole(AuthConstants.Manager) && r.ConfirmationStatus == "Chờ xác nhận"
+        var isPending = r.ConfirmationStatus == "Chờ xác nhận";
+        var periodsOpen = !isPending
+            || (!await periodLock.IsDateLockedAsync(DateOnly.FromDateTime(r.StocktakeAt), ct)
+                && !await periodLock.IsDateLockedAsync(clock.Today, ct));
+        var canConfirm = User.IsInRole(AuthConstants.Manager) && isPending
             && !string.Equals(r.CreatorId, User.FindFirstValue(ClaimTypes.NameIdentifier), StringComparison.OrdinalIgnoreCase)
-            && !await periodLock.IsDateLockedAsync(DateOnly.FromDateTime(r.StocktakeAt), ct)
-            && !await periodLock.IsDateLockedAsync(clock.Today, ct);
-        return View(new StocktakeDetailPage(r, canConfirm));
+            && periodsOpen;
+        return View(new StocktakeDetailPage(r, canConfirm)
+        {
+            PendingBlockedByClosedPeriod = isPending && !periodsOpen
+        });
     }
 
     [Authorize(Roles = AuthConstants.Manager)]
@@ -135,6 +151,19 @@ public sealed class StocktakePagesController(IStocktakeService stocktakes, IInve
         return View("Editor", new StocktakeEditorPage(input, products,
             !await periodLock.IsDateLockedAsync(clock.Today, ct), Today));
     }
+
+    private DateOnly? ParseFilterDate(string? value, string errorMessage)
+    {
+        var text = (value ?? string.Empty).Trim();
+        if (text.Length == 0) return null;
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var d) && d.Year is >= 2000 and <= 2100)
+            return d;
+        ModelState.AddModelError("", errorMessage); return null;
+    }
+
+    private static string? NormalizeOptionalText(string? value) => string.IsNullOrWhiteSpace(value)
+        ? null
+        : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
 
     private void AddErrors(ServiceResult result)
     {

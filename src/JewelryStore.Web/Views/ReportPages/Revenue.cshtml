@@ -1,10 +1,14 @@
 @model RevenuePage
 @using System.Globalization
+@using JewelryStore.Web.Services.Common
 @using JewelryStore.Web.Services.Reports
 @using JewelryStore.Web.Models.Enums
 @{
     ViewData["Title"] = "Báo cáo doanh thu";
     var vn = CultureInfo.GetCultureInfo("vi-VN");
+    var monthValue = !string.IsNullOrWhiteSpace(Model.YearMonth)
+        && ValidationHelpers.TryParseYearMonth(Model.YearMonth, out _, out _, out var normalizedMonth)
+        ? normalizedMonth : string.Empty;
     string Money(decimal value) => value.ToString("N2", vn) + " đ";
 }
 <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span></div>
@@ -12,7 +16,7 @@
 <section class="card no-print">
     <div asp-validation-summary="All" class="validation-summary-errors" role="alert"></div>
     <form asp-action="Revenue" method="get" class="filter-bar filter-bar-plain" novalidate>
-        <div class="form-group"><label for="year-month">Tháng báo cáo <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@Model.YearMonth" required /></div>
+        <div class="form-group"><label for="year-month">Tháng báo cáo <span class="req">*</span></label><input id="year-month" name="yearMonth" type="month" min="2000-01" max="2100-12" value="@monthValue" required /></div>
         <button type="submit" class="btn btn-primary">Xem báo cáo</button>
     </form>
 </section>

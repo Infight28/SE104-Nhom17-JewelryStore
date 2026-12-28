@@ -22,7 +22,9 @@ internal static class ServiceOrderRules
         ServiceResult<T>.Fail(result.ErrorCode, result.Errors.ToArray());
 
     internal static bool IsPaymentMethodValid(string? method) => method is "Tiền mặt" or "Chuyển khoản";
-    internal static string? OptionalText(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string? OptionalText(string? value) => string.IsNullOrWhiteSpace(value)
+        ? null
+        : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
     internal static bool FitsMoney(decimal value) => value is >= 0m and <= MaxMoney;
 
     internal static async Task<ServiceResult> ValidateSalesStaffAsync(ApplicationDbContext db, ActorContext actor, CancellationToken ct)
@@ -74,7 +76,7 @@ internal static class ServiceOrderRules
     internal static IQueryable<PhieuDichVu> OrderQuery(ApplicationDbContext db) => db.PhieuDichVus.AsNoTracking()
         .Include(x => x.NguoiLap)
         .Include(x => x.ChiTiets).ThenInclude(x => x.DichVu)
-        .Include(x => x.ChiTiets).ThenInclude(x => x.LichSuTinhTrangs)
+        .Include(x => x.ChiTiets).ThenInclude(x => x.LichSuTinhTrangs).ThenInclude(h => h.NguoiDung)
         .Include(x => x.CacLanThu);
 
     internal static ServiceOrderDto Map(PhieuDichVu order)
@@ -84,7 +86,10 @@ internal static class ServiceOrderRules
             x.SoLuong, ValidationHelpers.RoundMoney(x.SoLuong * (x.DonGiaDichVu + x.ChiPhiRieng)),
             x.TraTruoc, x.NgayGiaoDuKien, x.TinhTrang, x.GhiChu, x.MoTaMonDo, x.TinhTrangTiepNhan,
             x.LichSuTinhTrangs.OrderBy(h => h.MaLichSu).Select(h => new ServiceStatusHistoryDto(
-                h.MaLichSu, h.MaNV, h.ThoiDiemCapNhat, h.TinhTrangCu, h.TinhTrangMoi, h.LyDo)).ToList())).ToList();
+                h.MaLichSu, h.MaNV, h.ThoiDiemCapNhat, h.TinhTrangCu, h.TinhTrangMoi, h.LyDo)
+            {
+                EmployeeName = h.NguoiDung?.TenNV
+            }).ToList())).ToList();
         return new ServiceOrderDto(order.SoPhieuDV, order.NgayLap, order.TenKhachHang, order.SoDienThoai,
             order.TiLeTraTruocApDung, order.MaNV_Lap, order.NguoiLap.TenNV,
             lines.Sum(x => x.LineTotal), lines.Sum(x => x.PrepaidAmount), order.CacLanThu.Sum(x => x.SoTienThu),

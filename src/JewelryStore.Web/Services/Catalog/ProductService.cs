@@ -12,6 +12,7 @@ public interface IProductService
 {
     Task<IReadOnlyList<ProductDto>> SearchAsync(ProductFilterRequest? filter = null, CancellationToken cancellationToken = default);
     Task<ServiceResult<ProductDto>> GetByIdAsync(string id, CancellationToken cancellationToken = default);
+    Task<bool> IsPurchasePriceLockedAsync(string id, CancellationToken cancellationToken = default);
     Task<ServiceResult<ProductDto>> CreateAsync(CreateProductRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult<ProductDto>> UpdateAsync(string id, UpdateProductRequest request, CancellationToken cancellationToken = default);
     Task<ServiceResult> DeleteAsync(string id, CancellationToken cancellationToken = default);
@@ -68,6 +69,17 @@ public sealed class ProductService : IProductService
 
         var hasReferences = await HasReferencesAsync(entity.MaSP, cancellationToken);
         return ServiceResult<ProductDto>.Ok(Map(entity, hasReferences));
+    }
+
+    public async Task<bool> IsPurchasePriceLockedAsync(string id, CancellationToken cancellationToken = default)
+    {
+        var normalizedId = id.Trim();
+        var product = await _db.SanPhams.AsNoTracking()
+            .Where(x => x.MaSP == normalizedId)
+            .Select(x => new { x.MaSP, x.SoLuongTon })
+            .FirstOrDefaultAsync(cancellationToken);
+        return product is not null
+            && await CatalogGuards.HasPurchasePriceLockAsync(_db, product.MaSP, product.SoLuongTon, cancellationToken);
     }
 
     public async Task<ServiceResult<ProductDto>> CreateAsync(CreateProductRequest request, CancellationToken cancellationToken = default)
@@ -130,37 +142,49 @@ public sealed class ProductService : IProductService
         if (!validation.Succeeded)
             return ServiceResult<ProductDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var entity = await _db.SanPhams.Include(x => x.LoaiSanPham).ThenInclude(x => x.DonViTinh)
-            .FirstOrDefaultAsync(x => x.MaSP == id.Trim(), cancellationToken);
-        if (entity is null)
-            return ServiceResult<ProductDto>.NotFound("Không tìm thấy sản phẩm.");
+        try
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var entity = await _db.SanPhams.Include(x => x.LoaiSanPham).ThenInclude(x => x.DonViTinh)
+                .FirstOrDefaultAsync(x => x.MaSP == id.Trim(), cancellationToken);
+            if (entity is null)
+                return ServiceResult<ProductDto>.NotFound("Không tìm thấy sản phẩm.");
 
-        var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
-            .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
-        if (type is null)
-            return ServiceResult<ProductDto>.Validation("Loại sản phẩm không tồn tại.");
+            var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
+                .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
+            if (type is null)
+                return ServiceResult<ProductDto>.Validation("Loại sản phẩm không tồn tại.");
 
-        var hasReferences = await HasReferencesAsync(entity.MaSP, cancellationToken);
-        if (type.MaDVT != entity.LoaiSanPham.MaDVT && (hasReferences || entity.SoLuongTon != 0m))
-            return ServiceResult<ProductDto>.Conflict("Sản phẩm đã có tồn hoặc được dùng trong chứng từ, báo cáo nên không được đổi đơn vị tính.");
+            var hasReferences = await HasReferencesAsync(entity.MaSP, cancellationToken);
+            if (type.MaDVT != entity.LoaiSanPham.MaDVT
+                && (entity.SoLuongTon != 0m
+                    || await CatalogGuards.HasUnitRuleReferencesAsync(
+                        _db, _db.SanPhams.Where(x => x.MaSP == entity.MaSP).Select(x => x.MaSP), cancellationToken)))
+                return ServiceResult<ProductDto>.Conflict("Sản phẩm đã có tồn hoặc được dùng trong chứng từ, báo cáo nên không được đổi đơn vị tính.");
 
-        var price = ValidationHelpers.RoundMoney(request.PurchasePrice);
-        if (hasReferences && price != entity.DonGiaMua)
-            return ServiceResult<ProductDto>.Conflict("Giá mua hiện hành của sản phẩm đã giao dịch được cập nhật qua phiếu mua hợp lệ.");
-        if (!ValidationHelpers.TryCalculateSellingPrice(price, type.PhanTramLoiNhuan, out _))
-            return ServiceResult<ProductDto>.Validation("Giá bán tính từ giá mua và tỷ lệ lợi nhuận vượt giới hạn lưu trữ cho phép.");
+            var price = ValidationHelpers.RoundMoney(request.PurchasePrice);
+            if (price != entity.DonGiaMua
+                && await CatalogGuards.HasPurchasePriceLockAsync(_db, entity.MaSP, entity.SoLuongTon, cancellationToken))
+                return ServiceResult<ProductDto>.Conflict("Giá mua hiện hành của sản phẩm đã giao dịch được cập nhật qua phiếu mua hợp lệ.");
+            if (!ValidationHelpers.TryCalculateSellingPrice(price, type.PhanTramLoiNhuan, out _))
+                return ServiceResult<ProductDto>.Validation("Giá bán tính từ giá mua và tỷ lệ lợi nhuận vượt giới hạn lưu trữ cho phép.");
 
-        entity.TenSP = request.Name.Trim();
-        entity.MaLoaiSP = type.MaLoaiSP;
-        entity.LoaiSanPham = type;
-        entity.DonGiaMua = price;
-        entity.TinhTrang = request.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh";
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        if (!saved.Succeeded)
-            return ServiceResult<ProductDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
-        await transaction.CommitAsync(cancellationToken);
-        return ServiceResult<ProductDto>.Ok(Map(entity, hasReferences), "Cập nhật sản phẩm thành công.");
+            entity.TenSP = request.Name.Trim();
+            entity.MaLoaiSP = type.MaLoaiSP;
+            entity.LoaiSanPham = type;
+            entity.DonGiaMua = price;
+            entity.TinhTrang = request.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh";
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<ProductDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<ProductDto>.Ok(Map(entity, hasReferences), "Cập nhật sản phẩm thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<ProductDto>();
+        }
     }
 
     public async Task<ServiceResult> DeleteAsync(string id, CancellationToken cancellationToken = default)

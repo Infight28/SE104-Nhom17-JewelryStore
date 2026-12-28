@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace JewelryStore.Web.Models.DTOs.Services;
 
 public sealed class CollectServicePaymentRequest
@@ -5,8 +7,8 @@ public sealed class CollectServicePaymentRequest
     public string PaymentCode { get; set; } = string.Empty;
     public string ServiceVoucherId { get; set; } = string.Empty;
     public DateOnly? PaymentDate { get; set; }
-    public decimal Amount { get; set; }
-    public string PaymentMethod { get; set; } = "Tiền mặt";
+    [JsonRequired] public decimal Amount { get; set; }
+    [JsonRequired] public string PaymentMethod { get; set; } = "Tiền mặt";
     public string? Note { get; set; }
 }
 

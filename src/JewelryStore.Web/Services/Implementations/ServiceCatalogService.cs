@@ -63,9 +63,9 @@ public sealed class ServiceCatalogService(
         if (!validation.Succeeded)
             return ServiceResult<ServiceTypeDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (await LockedTypeAsync(code, ct) is not null)
                 return ServiceResult<ServiceTypeDto>.Conflict("Mã dịch vụ đã tồn tại.");
             var entity = new DichVu
@@ -78,7 +78,7 @@ public sealed class ServiceCatalogService(
             await transaction.CommitAsync(ct);
             return ServiceResult<ServiceTypeDto>.Ok(Map(entity, false), "Đã thêm dịch vụ.");
         }
-        catch (Exception ex) when (IsConflict(ex))
+        catch (Exception ex) when (IsWriteConflict(ex))
         {
             db.ChangeTracker.Clear();
             return ServiceResult<ServiceTypeDto>.Conflict(ConflictMessage);
@@ -95,9 +95,9 @@ public sealed class ServiceCatalogService(
             return ServiceResult<ServiceTypeDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
         var code = id?.Trim() ?? string.Empty;
 
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             var entity = await LockedTypeAsync(code, ct);
             if (entity is null)
                 return ServiceResult<ServiceTypeDto>.NotFound("Không tìm thấy dịch vụ.");
@@ -116,7 +116,7 @@ public sealed class ServiceCatalogService(
             await transaction.CommitAsync(ct);
             return ServiceResult<ServiceTypeDto>.Ok(new(code, name, price, request.IsActive, inUse), "Đã cập nhật dịch vụ.");
         }
-        catch (Exception ex) when (IsConflict(ex))
+        catch (Exception ex) when (IsWriteConflict(ex))
         {
             db.ChangeTracker.Clear();
             return ServiceResult<ServiceTypeDto>.Conflict(ConflictMessage);
@@ -128,9 +128,9 @@ public sealed class ServiceCatalogService(
         var access = await AccessAsync(true, ct);
         if (!access.Succeeded) return access;
         var code = id?.Trim() ?? string.Empty;
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (await LockedTypeAsync(code, ct) is null)
                 return ServiceResult.NotFound("Không tìm thấy dịch vụ.");
             if (await db.CtPhieuDichVus.AnyAsync(x => x.MaDichVu == code, ct))
@@ -139,7 +139,7 @@ public sealed class ServiceCatalogService(
             await transaction.CommitAsync(ct);
             return ServiceResult.Ok("Đã xóa dịch vụ chưa được sử dụng.");
         }
-        catch (Exception ex) when (IsConflict(ex))
+        catch (Exception ex) when (IsWriteConflict(ex))
         {
             db.ChangeTracker.Clear();
             return ServiceResult.Conflict(ConflictMessage);
@@ -165,20 +165,22 @@ public sealed class ServiceCatalogService(
         var ratio = request.MinimumPrepaymentRatio;
         if (ratio < 0m || ratio > 1m || decimal.Round(ratio, 4) != ratio)
             return ServiceResult<ServiceSettingsDto>.Validation("Tỷ lệ phải từ 0 đến 1, tối đa 4 chữ số thập phân; nhập 0.70 cho 70%.");
-        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        var note = NormalizeOptionalText(request.Note);
         if (note?.Length > 255)
             return ServiceResult<ServiceSettingsDto>.Validation("Ghi chú tối đa 255 ký tự.");
 
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
-            var setting = await db.ThamSos.FromSqlRaw("SELECT * FROM [THAMSO] WITH (UPDLOCK, HOLDLOCK) WHERE [MaThamSo] = 1")
-                .AsNoTracking().SingleOrDefaultAsync(ct);
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var settingQuery = db.Database.IsSqlServer()
+                ? db.ThamSos.FromSqlRaw("SELECT * FROM [THAMSO] WITH (UPDLOCK, HOLDLOCK) WHERE [MaThamSo] = 1")
+                : db.ThamSos.Where(x => x.MaThamSo == 1);
+            var setting = await settingQuery.AsNoTracking().SingleOrDefaultAsync(ct);
             if (setting is null)
                 return ServiceResult<ServiceSettingsDto>.Conflict("Chưa khởi tạo bản ghi THAMSO theo migrations của Database chung.");
             if (setting.TiLeTraTruoc != ratio)
             {
-                AddAudit("TiLeTraTruoc", "1", setting.TiLeTraTruoc, ratio, note);
+                AddAudit("TiLeTraTruoc", "THAMSO:1", setting.TiLeTraTruoc, ratio, note);
                 await db.ThamSos.Where(x => x.MaThamSo == 1)
                     .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.TiLeTraTruoc, ratio), ct);
                 await db.SaveChangesAsync(ct);
@@ -186,7 +188,7 @@ public sealed class ServiceCatalogService(
             await transaction.CommitAsync(ct);
             return ServiceResult<ServiceSettingsDto>.Ok(new(ratio), "Đã cập nhật tỷ lệ cho phiếu dịch vụ mới.");
         }
-        catch (Exception ex) when (IsConflict(ex))
+        catch (Exception ex) when (IsWriteConflict(ex))
         {
             db.ChangeTracker.Clear();
             return ServiceResult<ServiceSettingsDto>.Conflict(ConflictMessage);
@@ -220,14 +222,25 @@ public sealed class ServiceCatalogService(
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 150)
             return ServiceResult.Validation("Tên dịch vụ phải có từ 1 đến 150 ký tự.");
-        if (price < 0m || price > MaxMoney)
-            return ServiceResult.Validation("Đơn giá cơ bản phải không âm và nằm trong giới hạn lưu trữ.");
+        if (price < 0m || price > MaxMoney || ValidationHelpers.RoundMoney(price) != price)
+            return ServiceResult.Validation("Đơn giá cơ bản phải không âm, tối đa 2 chữ số thập phân và nằm trong giới hạn lưu trữ.");
         return ServiceResult.Ok();
     }
+
+    private static string? NormalizeOptionalText(string? value) => string.IsNullOrWhiteSpace(value)
+        ? null
+        : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
 
     private static ServiceTypeDto Map(DichVu entity, bool inUse) => new(
         entity.MaDichVu, entity.TenDichVu, entity.DonGiaCoBan, entity.TinhTrang == "Đang hoạt động", inUse);
 
-    private static bool IsConflict(Exception exception) => exception is DbUpdateException
-        or SqlException { Number: 1205 or 1222 or 2601 or 2627 or 547 or 3960 };
+    private static bool IsWriteConflict(Exception exception)
+    {
+        if (DatabaseWriteConflicts.IsWriteConflict(exception)) return true;
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is SqlException { Number: 547 or 3960 }) return true;
+        }
+        return false;
+    }
 }

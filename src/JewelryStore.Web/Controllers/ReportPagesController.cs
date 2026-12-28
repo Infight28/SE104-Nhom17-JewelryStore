@@ -72,10 +72,21 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         { TempData["Error"] = "Tháng kế toán không hợp lệ."; return RedirectToAction(nameof(Period), new { yearMonth = month }); }
         if (!confirm || !ModelState.IsValid || targetStatus is not ("Đã chốt" or "Đã khóa"))
         { TempData["Error"] = "Cần xác nhận thao tác chốt hoặc khóa kỳ. Không hỗ trợ mở lại kỳ."; return RedirectToAction(nameof(Period), new { yearMonth = month }); }
-        var result = await periods.ChangeStatusAsync(new ChangePeriodStatusRequest
-        { Year = first.Year, Month = first.Month, TargetStatus = targetStatus, Reason = reason }, ct);
-        if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
-        TempData[result.Succeeded ? "Success" : "Error"] = result.Message ?? "Không thể thay đổi trạng thái kỳ.";
+        var normalizedReason = NormalizeOptionalText(reason);
+        if (normalizedReason?.Length > 255)
+        { TempData["Error"] = "Ghi chú kỳ kế toán không quá 255 ký tự."; return RedirectToAction(nameof(Period), new { yearMonth = month }); }
+        try
+        {
+            var result = await periods.ChangeStatusAsync(new ChangePeriodStatusRequest
+            { Year = first.Year, Month = first.Month, TargetStatus = targetStatus, Reason = normalizedReason }, ct);
+            if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+            TempData[result.Succeeded ? "Success" : "Error"] = result.Message ?? "Không thể thay đổi trạng thái kỳ.";
+        }
+        catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex))
+        {
+            logger.LogWarning(ex, "Write conflict while changing period {YearMonth} to {Status}.", month, targetStatus);
+            TempData["Error"] = "Dữ liệu đang được cập nhật; hãy tải lại và thử chốt/khóa kỳ.";
+        }
         return RedirectToAction(nameof(Period), new { yearMonth = month });
     }
 
@@ -100,15 +111,24 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
             || !decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, Invariant, out value)
             || value < 0m || value > 100m || decimal.Round(value, 2) != value)
             ModelState.AddModelError("", "Tỷ lệ trả trước phải từ 0 đến 100%, tối đa 2 chữ số thập phân.");
-        if (note?.Trim().Length > 255) ModelState.AddModelError("", "Ghi chú tối đa 255 ký tự.");
+        var normalizedNote = NormalizeOptionalText(note);
+        if (normalizedNote?.Length > 255) ModelState.AddModelError("", "Ghi chú tối đa 255 ký tự.");
         if (ModelState.IsValid)
         {
-            var result = await catalog.UpdateSettingsAsync(new UpdateServiceSettingsRequest
-            { MinimumPrepaymentRatio = value / 100m, Note = note }, ct);
-            if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
-            if (result.Succeeded)
-            { TempData["Success"] = result.Message ?? "Đã cập nhật tỷ lệ trả trước."; return RedirectToAction(nameof(Settings)); }
-            AddErrors(result);
+            try
+            {
+                var result = await catalog.UpdateSettingsAsync(new UpdateServiceSettingsRequest
+                { MinimumPrepaymentRatio = value / 100m, Note = normalizedNote }, ct);
+                if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+                if (result.Succeeded)
+                { TempData["Success"] = result.Message ?? "Đã cập nhật tỷ lệ trả trước."; return RedirectToAction(nameof(Settings)); }
+                AddErrors(result);
+            }
+            catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex))
+            {
+                logger.LogWarning(ex, "Write conflict while saving service settings.");
+                ModelState.AddModelError("", "Dữ liệu đang được cập nhật bởi yêu cầu khác. Vui lòng tải lại và thử lại.");
+            }
         }
         var current = await catalog.GetSettingsAsync(ct);
         if (current.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
@@ -122,6 +142,10 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         first = default;
         return !string.IsNullOrWhiteSpace(month) && ValidationHelpers.TryParseYearMonth(month, out first, out _, out _);
     }
+    private static string? NormalizeOptionalText(string? value) => string.IsNullOrWhiteSpace(value)
+        ? null
+        : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
+
     private void AddErrors(ServiceResult result)
     {
         if (result.Errors.Count > 0) foreach (var error in result.Errors) ModelState.AddModelError("", error);

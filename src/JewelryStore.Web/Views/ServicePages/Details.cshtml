@@ -47,7 +47,7 @@
             {
                 <div class="table-wrap"><table class="table"><thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Trạng thái cũ</th><th>Trạng thái mới</th><th>Lý do</th></tr></thead><tbody>
                 @foreach (var h in l.History)
-                { <tr><td>@DateTimeLabel(h.ChangedAt)</td><td>@h.EmployeeId</td><td>@h.OldStatus</td><td>@h.NewStatus</td><td>@(h.Reason ?? "—")</td></tr> }
+                { <tr><td>@DateTimeLabel(h.ChangedAt)</td><td>@(string.IsNullOrWhiteSpace(h.EmployeeName) ? h.EmployeeId : $"{h.EmployeeName} ({h.EmployeeId})")</td><td>@h.OldStatus</td><td>@h.NewStatus</td><td>@(h.Reason ?? "—")</td></tr> }
                 </tbody></table></div>
             }
         </section>

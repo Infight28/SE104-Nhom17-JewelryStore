@@ -12,6 +12,8 @@ public static class EmployeeAccountRules
 
     public static bool IsEmployeeRole(string? role) => role is AuthConstants.Sales or AuthConstants.Warehouse;
     public static bool IsValidStatus(string? status) => status is AuthConstants.ActiveStatus or InactiveStatus;
+    public static bool CanHoldRevertRight(string? role, string? status) =>
+        role == AuthConstants.Sales && status == AuthConstants.ActiveStatus;
     public static bool IsValidPassword(string? password) => !string.IsNullOrWhiteSpace(password) && password.Length is >= 6 and <= 128;
     public static bool IsValidIdentifier(string? value, int maxLength) => !string.IsNullOrWhiteSpace(value)
         && value.Length <= maxLength && Regex.IsMatch(value, @"\A[A-Za-z0-9_.-]+\z");
@@ -36,8 +38,10 @@ public static class EmployeeAccountRules
             errors.Add(new(nameof(request.Role), "Chỉ được chọn vai trò nhân viên bán hàng hoặc nhân viên kho."));
         if (!IsValidStatus(request.Status))
             errors.Add(new(nameof(request.Status), "Tình trạng tài khoản không hợp lệ."));
-        if (string.IsNullOrWhiteSpace(request.Version) || request.Version.Length != 64)
+        if (string.IsNullOrWhiteSpace(request.Version))
             errors.Add(new(nameof(request.Version), "Vui lòng mở lại trang sửa tài khoản."));
+        else if (request.Version.Length != 64)
+            errors.Add(new(nameof(request.Version), "Phiên bản dữ liệu không hợp lệ. Vui lòng tải lại trang."));
         if (request.NewPassword is not null && !IsValidPassword(request.NewPassword))
             errors.Add(new(nameof(request.NewPassword), "Mật khẩu phải có từ 6 đến 128 ký tự và không được chỉ chứa khoảng trắng."));
         return errors;

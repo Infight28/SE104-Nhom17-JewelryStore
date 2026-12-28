@@ -3,6 +3,9 @@
 @{
     ViewData["Title"] = "Danh sách phiếu kiểm kê";
     var vn = CultureInfo.GetCultureInfo("vi-VN");
+    string Person(string? name, string? id) => string.IsNullOrWhiteSpace(id)
+        ? "—"
+        : string.IsNullOrWhiteSpace(name) ? id : $"{name} ({id})";
 }
 <div class="page-header">
     <div><h1>Danh sách phiếu kiểm kê</h1><p class="page-subtitle">Tra cứu kết quả kiểm kê và trạng thái xác nhận. Phiếu kiểm kê không làm thay đổi tồn kho.</p></div>
@@ -20,8 +23,8 @@
                 <option value="">Tất cả</option>
                 @foreach (var status in new[] { "Chờ xác nhận", "Đã xác nhận" }) { <option value="@status" selected="@(Model.Filter.ConfirmationStatus == status)">@status</option> }
             </select></div>
-            <div class="form-group"><label for="from-date">Từ ngày</label><input id="from-date" name="fromDate" type="date" value="@(Model.Filter.FromDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" /></div>
-            <div class="form-group"><label for="to-date">Đến ngày</label><input id="to-date" name="toDate" type="date" value="@(Model.Filter.ToDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" /></div>
+            <div class="form-group"><label for="from-date">Từ ngày</label><input id="from-date" name="fromDate" type="date" min="2000-01-01" max="2100-12-31" value="@(Model.Filter.FromDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" /></div>
+            <div class="form-group"><label for="to-date">Đến ngày</label><input id="to-date" name="toDate" type="date" min="2000-01-01" max="2100-12-31" value="@(Model.Filter.ToDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" /></div>
         </div>
         <div class="form-actions"><a class="btn btn-outline" asp-action="Index">Xóa bộ lọc</a><button type="submit" class="btn btn-primary">Tra cứu</button></div>
     </form>
@@ -37,7 +40,7 @@
             @for (var i = 0; i < Model.Rows.Count; i++)
             {
                 var row = Model.Rows[i];
-                <tr><td>@(i + 1)</td><td class="code-mono">@row.VoucherCode</td><td>@row.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</td><td>@row.CreatorName</td><td>@row.Lines.Count</td><td><span class="badge @(row.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@row.ConfirmationStatus</span></td><td>@(row.ConfirmedBy ?? "—")</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-code="@row.VoucherCode">Xem phiếu</a></td></tr>
+                <tr><td>@(i + 1)</td><td class="code-mono">@row.VoucherCode</td><td>@row.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</td><td>@Person(row.CreatorName, row.CreatorId)</td><td>@row.Lines.Count</td><td><span class="badge @(row.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@row.ConfirmationStatus</span></td><td>@Person(row.ConfirmedByName, row.ConfirmedBy)</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-code="@row.VoucherCode">Xem phiếu</a></td></tr>
             }
             </tbody>
         </table></div>

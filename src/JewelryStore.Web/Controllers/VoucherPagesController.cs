@@ -26,11 +26,13 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
     private const decimal MaxMoney = 99999999999999999.99m;
     private const decimal MaxQuantity = 999999999999999.999m;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    private static readonly CultureInfo Vn = CultureInfo.GetCultureInfo("vi-VN");
     private string ActorId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     private static bool Known(string kind) => kind is "purchases" or "sales";
     private bool MayCreate(string kind) => User.IsInRole(kind == "purchases" ? AuthConstants.Warehouse : AuthConstants.Sales);
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", Invariant);
-    private static string Num(decimal value) => value.ToString("0.###", Invariant);
+    private static string QtyInput(decimal value) => value.ToString("0.###", Vn);
+    private static string PriceInput(decimal value) => value.ToString("0.##", Invariant);
 
     [HttpGet("")]
     public async Task<IActionResult> Index([FromRoute] string kind, [FromQuery] string? q, [FromQuery] string? status,
@@ -200,7 +202,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             return EditBlocked(kind, code);
         var input = new VoucherInput { VoucherCode = p.VoucherCode, ReceiptDate = Iso(DateOnly.FromDateTime(p.ReceiptDate)),
             SupplierId = p.SupplierId, Lines = p.Lines.Select(l => new VoucherLineInput { ProductId = l.ProductId,
-                Quantity = Num(l.Quantity), UnitPrice = Num(l.UnitPrice) }).ToList() };
+                Quantity = QtyInput(l.Quantity), UnitPrice = PriceInput(l.UnitPrice) }).ToList() };
         return View("Editor", await Editor(kind, true, input, ct));
     }
 
@@ -296,14 +298,8 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         if (DateOnly.TryParseExact(text, "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var d) && d.Year is >= 2000 and <= 2100) return d;
         ModelState.AddModelError("", label + " không hợp lệ."); return null;
     }
-    private static bool TryAmount(string? input, int scale, decimal max, out decimal amount)
-    {
-        amount = 0;
-        var text = (input ?? "").Trim().Replace(',', '.');
-        if (text.Length == 0 || text.Length > 32 || !text.All(c => char.IsAsciiDigit(c) || c == '.')) return false;
-        return decimal.TryParse(text, NumberStyles.AllowDecimalPoint, Invariant, out amount)
-            && amount >= 0 && amount <= max && decimal.Round(amount, scale) == amount;
-    }
+    private static bool TryAmount(string? input, int scale, decimal max, out decimal amount) =>
+        TypedNumber.TryParse(input, scale, max, out amount);
     private void ValidateSupplier(VoucherInput input)
     { if (string.IsNullOrWhiteSpace(input.SupplierId) || input.SupplierId.Length > 20) ModelState.AddModelError("", "Vui lòng chọn nhà cung cấp hợp lệ."); }
     private List<PurchaseReceiptLineRequest> ParseLines(VoucherInput input, bool purchase)
@@ -316,10 +312,10 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
             var id = (l.ProductId ?? "").Trim();
             if (id.Length is 0 or > 20) ModelState.AddModelError("", $"Dòng {i + 1}: chọn sản phẩm hợp lệ.");
             if (!TryAmount(l.Quantity, 3, MaxQuantity, out var qty) || qty <= 0)
-                ModelState.AddModelError("", $"Dòng {i + 1}: số lượng phải dương, tối đa 3 chữ số thập phân.");
+                ModelState.AddModelError("", $"Dòng {i + 1}: số lượng phải dương, tối đa 3 chữ số thập phân (viết 1500 hoặc 1,5; không viết 1.500).");
             decimal price = 0;
             if (purchase && (!TryAmount(l.UnitPrice, 2, MaxMoney, out price) || price <= 0))
-                ModelState.AddModelError("", $"Dòng {i + 1}: đơn giá mua phải dương, tối đa 2 chữ số thập phân.");
+                ModelState.AddModelError("", $"Dòng {i + 1}: đơn giá mua phải dương, tối đa 2 chữ số thập phân (gõ 100000 hoặc 100.000 đều được).");
             result.Add(new PurchaseReceiptLineRequest { ProductId = id, Quantity = qty, UnitPrice = price });
         }
         return result;
