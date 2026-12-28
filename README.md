@@ -1,7 +1,7 @@
 # SE104 – Nhóm 17 | SevenTeen Jewellers
 **Đồ án Quản lý kinh doanh vàng bạc đá quý** · **ASP.NET Core MVC (.NET 10 LTS)** · **SQL Server**
 
-> **Tình trạng tích hợp:** Đã có `ApplicationDbContext`, 21 bảng, migrations và Backend mua/bán/tồn kho, dịch vụ/thu tiền, kiểm kê, chốt/khóa kỳ và báo cáo. Đăng nhập, đăng xuất và đổi mật khẩu đã nối với `NGUOIDUNG`; giao diện Account dùng lại mẫu của Gia Bảo. Bước tiếp theo là nối từng màn hình nghiệp vụ với Backend. Xem [hướng dẫn Auth](docs/auth/AUTH_INTEGRATION.md) để tạo tài khoản thử và chạy.
+> **Tình trạng tích hợp:** Đã có `ApplicationDbContext`, 21 bảng, migrations và Backend mua/bán/tồn kho, dịch vụ/thu tiền, kiểm kê, chốt/khóa kỳ và báo cáo. Đăng nhập, đăng xuất và đổi mật khẩu đã nối với `NGUOIDUNG`; giao diện Account dùng lại mẫu của Gia Bảo. Màn hình [báo cáo tồn kho](docs/report/INVENTORY_REPORT_ACCESS.md) đã nối dữ liệu thật: kho tổng hợp, quản lý xem. Bước tiếp theo là nối các màn hình nghiệp vụ còn lại. Xem [hướng dẫn Auth](docs/auth/AUTH_INTEGRATION.md) để tạo tài khoản thử và chạy.
 
 **Hợp đồng nghiệp vụ:** [Database](docs/database/DB_CONTRACT.md) · [Mua/bán/tồn kho](docs/backend/BACKEND_SALES_INVENTORY_CUONG.md) · [Dịch vụ/kiểm kê/kỳ kế toán](docs/backend/BACKEND_SERVICES_DUCBAO.md).
 
@@ -133,7 +133,7 @@ Hướng dẫn đầy đủ: [`CONTRIBUTING.md`](CONTRIBUTING.md) và [`docs/tea
 |---|---|
 | HTML gốc, CSS, JavaScript, 17 ảnh | ĐÃ CHUYỂN (cầu nối Prototype) |
 | Khung ASP.NET Core MVC, routes, docs | ĐÃ TÍCH HỢP |
-| Razor Views tách theo từng chức năng | ĐÃ NỐI ACCOUNT; MÀN HÌNH NGHIỆP VỤ CHỜ TÍCH HỢP |
+| Razor Views tách theo từng chức năng | ĐÃ NỐI ACCOUNT VÀ BÁO CÁO TỒN; CÁC MÀN HÌNH CÒN LẠI CHỜ TÍCH HỢP |
 | SQL Server, schema, EF Core migrations | ĐÃ TÍCH HỢP 21 BẢNG |
 | Auth / phân quyền server | ĐÃ NỐI NGUOIDUNG, COOKIE VÀ 3 VAI TRÒ |
 | Controllers/Services nghiệp vụ C# | ĐÃ TÍCH HỢP MUA/BÁN, DỊCH VỤ, KIỂM KÊ VÀ KỲ KẾ TOÁN |

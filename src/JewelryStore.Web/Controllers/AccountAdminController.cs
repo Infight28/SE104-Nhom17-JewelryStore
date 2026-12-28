@@ -1,0 +1,89 @@
+using System.Security.Claims;
+using JewelryStore.Web.Models.DTOs.Auth;
+using JewelryStore.Web.Models.DTOs.Common;
+using JewelryStore.Web.Models.ViewModels;
+using JewelryStore.Web.Services.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace JewelryStore.Web.Controllers;
+
+[Authorize(Roles = AuthConstants.Manager)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class AccountAdminController(IAccountAdminService accounts) : Controller
+{
+    [HttpGet]
+    public IActionResult Create() => View(new CreateEmployeeViewModel { Role = AuthConstants.Sales });
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateEmployeeViewModel model, CancellationToken ct)
+    {
+        var request = new CreateEmployeeAccountRequest(
+            model.EmployeeId, model.FullName, model.Username, model.Role, model.Password);
+        AddErrors(EmployeeAccountRules.Validate(request));
+        if (!ModelState.IsValid) return View(model);
+
+        var result = await accounts.CreateAsync(CurrentActor(), request, ct);
+        if (!result.Succeeded) return Failure(result, model);
+        TempData["Success"] = "Đã tạo tài khoản nhân viên. Hãy chuyển mật khẩu ban đầu cho nhân viên qua kênh riêng.";
+        return RedirectToAction("Users", "Account");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Edit(string id, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return NotFound();
+        var result = await accounts.GetForEditAsync(CurrentActor(), id, ct);
+        if (!result.Succeeded) return Failure(result, new EditEmployeeViewModel { EmployeeId = id });
+        var account = result.Account!;
+        return View(new EditEmployeeViewModel
+        {
+            EmployeeId = account.EmployeeId, FullName = account.FullName, Username = account.Username,
+            Role = account.Role, Status = account.Status, Version = account.Version,
+            CanRevertService = account.CanRevertService
+        });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Edit([FromRoute] string id, EditEmployeeViewModel model, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return NotFound();
+        model.EmployeeId = id;
+        var request = new EditEmployeeAccountRequest(
+            model.FullName, model.Username, model.Role, model.Status, model.Version, model.NewPassword,
+            model.CanRevertService);
+        AddErrors(EmployeeAccountRules.Validate(request));
+        if (!ModelState.IsValid)
+        {
+            // Preserve Forbidden/NotFound for protected/missing targets even with an invalid form.
+            var target = await accounts.GetForEditAsync(CurrentActor(), id, ct);
+            return target.Succeeded ? View(model) : Failure(target, model);
+        }
+
+        var result = await accounts.EditAsync(CurrentActor(), id, request, ct);
+        if (!result.Succeeded) return Failure(result, model);
+        TempData["Success"] = "Đã lưu thông tin tài khoản nhân viên.";
+        return RedirectToAction("Users", "Account");
+    }
+
+    private AccountAdminActor CurrentActor() => new(
+        User.FindFirstValue(ClaimTypes.NameIdentifier), User.FindFirstValue(AuthConstants.PasswordVersionClaim));
+
+    private IActionResult Failure(AccountAdminResult result, object model)
+    {
+        if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+        if (result.ErrorCode == ServiceErrorCode.NotFound) return NotFound();
+        AddErrors(result.FieldErrors);
+        return View(model);
+    }
+
+    private void AddErrors(IEnumerable<AccountAdminFieldError> errors)
+    {
+        foreach (var error in errors)
+        {
+            if (ModelState.TryGetValue(error.Field, out var entry)
+                && entry.Errors.Any(existing => existing.ErrorMessage == error.Message)) continue;
+            ModelState.AddModelError(error.Field, error.Message);
+        }
+    }
+}

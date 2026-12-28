@@ -17,6 +17,7 @@
 - [ ] Tra cứu bằng mã, tên, SĐT, ngày; xem lịch sử hoạt động của khách hàng.
 - [ ] Dịch vụ trả trước/thu thêm; tổng thu hợp lệ.
 - [ ] Báo cáo theo tháng, chọn tháng khác và đối chiếu doanh thu/tồn kho với chứng từ hợp lệ.
+- [ ] Kho thấy **Lập báo cáo tồn kho**, quản lý thấy **Xem báo cáo tồn kho**; nhân viên bán hàng bị chặn cả menu và URL/API báo cáo tồn. Kho không được xem doanh thu hoặc chốt/khóa kỳ.
 - [ ] Kiểm tra form có trường `*`, Lưu/Thêm mới/Hủy/Đóng rõ ràng.
 
 ## Cách báo cáo tiến độ

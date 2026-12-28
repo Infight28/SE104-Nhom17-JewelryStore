@@ -5,7 +5,8 @@
   function validateField(field, form) {
     let message = "";
     const value = field.value;
-    const empty = field.type === "password" ? value.length === 0 : value.trim().length === 0;
+    // Check for blank input without changing the password that will be submitted.
+    const empty = value.trim().length === 0;
 
     if (field.required && empty) {
       message = field.dataset.valRequired || "Vui lòng nhập thông tin bắt buộc.";

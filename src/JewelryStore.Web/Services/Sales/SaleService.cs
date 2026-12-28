@@ -110,8 +110,9 @@ public sealed class SaleService : ISaleService
             return ServiceResult<SaleReceiptDto>.Validation("Tên khách hàng tối đa 100 ký tự.");
         if (request.PaymentMethod is not (PaymentMethod.Cash or PaymentMethod.BankTransfer))
             return ServiceResult<SaleReceiptDto>.Validation("Phương thức thanh toán không hợp lệ.");
-        if (request.ReceivedAmount < 0 || request.ReceivedAmount > MaxMoney)
-            return ServiceResult<SaleReceiptDto>.Validation("Số tiền nhận không hợp lệ.");
+        if (request.ReceivedAmount < 0 || request.ReceivedAmount > MaxMoney
+            || ValidationHelpers.RoundMoney(request.ReceivedAmount) != request.ReceivedAmount)
+            return ServiceResult<SaleReceiptDto>.Validation("Số tiền nhận phải không âm, tối đa 2 chữ số thập phân và nằm trong giới hạn lưu trữ.");
         if (request.Lines is null || request.Lines.Count == 0)
             return ServiceResult<SaleReceiptDto>.Validation("Phiếu bán phải có ít nhất một sản phẩm.");
 

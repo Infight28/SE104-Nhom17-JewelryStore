@@ -3,7 +3,8 @@ using JewelryStore.Web.Data;
 using JewelryStore.Web.Services;
 using JewelryStore.Web.Services.Auth;
 using Microsoft.AspNetCore.Mvc;
-var builder = WebApplication.CreateBuilder(args);
+var bootstrapManager = args.Contains("--bootstrap-manager", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(x => x != "--bootstrap-manager").ToArray());
 
 // Các module nghiệp vụ dùng chung ApplicationDbContext và migrations của nhóm.
 builder.Services.AddControllersWithViews(options =>
@@ -21,6 +22,29 @@ builder.Services.AddSalesInventoryBackend();
 builder.Services.AddServiceModuleBackend();
 builder.Services.AddStoreAuthentication(builder.Environment.IsDevelopment());
 var app = builder.Build();
+
+if (bootstrapManager)
+{
+    try
+    {
+        if (builder.Configuration.GetValue<bool>("SetupAuthAccounts"))
+            throw new InvalidOperationException("Không kết hợp hai chế độ tạo tài khoản.");
+        var created = await InitialManagerSetup.RunAsync(app.Services,
+            Environment.GetEnvironmentVariable("JEWELRY_BOOTSTRAP_MANAGER_ID"),
+            Environment.GetEnvironmentVariable("JEWELRY_BOOTSTRAP_MANAGER_NAME"),
+            Environment.GetEnvironmentVariable("JEWELRY_BOOTSTRAP_MANAGER_USERNAME"),
+            Environment.GetEnvironmentVariable("JEWELRY_BOOTSTRAP_MANAGER_PASSWORD"));
+        Console.WriteLine(created ? "Đã tạo quản lý đầu tiên." : "Đã có quản lý đang hoạt động; không thay đổi dữ liệu.");
+    }
+    catch (Exception exception)
+    {
+        Console.Error.WriteLine(exception is InvalidOperationException
+            ? $"Không thể khởi tạo quản lý: {exception.Message}"
+            : "Không thể khởi tạo quản lý. Kiểm tra kết nối, schema và xung đột dữ liệu; không thử ghi đè tài khoản.");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
 
 if (builder.Configuration.GetValue<bool>("SetupAuthAccounts"))
 {

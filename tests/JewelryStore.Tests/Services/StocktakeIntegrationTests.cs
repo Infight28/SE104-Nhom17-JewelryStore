@@ -1,6 +1,7 @@
 using JewelryStore.Tests.TestSupport;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Services;
+using JewelryStore.Web.Models.Entities;
 using JewelryStore.Web.Models.Enums;
 using JewelryStore.Web.Services.Common;
 using JewelryStore.Web.Services.Implementations;
@@ -102,13 +103,40 @@ public sealed class StocktakeIntegrationTests
         await using var f = await TestDatabase.CreateAsync();
         var request = Request();
         Assert.True((await Service(f).CreateAsync(request)).Succeeded);
-        var period = new AccountingPeriodService(f.OpenContext(), f.Actor(UserRole.Manager), f.Clock);
-        var closed = await period.ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" });
-        Assert.True(closed.Succeeded, closed.Message);
+        // Service không còn chốt kỳ có phiếu chờ; ghi thẳng để giả lập dữ liệu đã chốt từ trước.
+        var db = f.OpenContext();
+        db.KyKeToans.Add(new KyKeToan { Nam = 2026, Thang = 12, TrangThai = "Đã chốt", MaNV_Chot = "QL_TEST", NgayChot = BackendRules.VietnamNow(f.Clock) });
+        await db.SaveChangesAsync();
         Assert.Equal(ServiceErrorCode.Conflict, (await Service(f).CreateAsync(Request())).ErrorCode);
         Assert.Equal(ServiceErrorCode.Conflict, (await Service(f, UserRole.Manager).ConfirmAsync(request.VoucherCode)).ErrorCode);
         Assert.Equal("Chờ xác nhận", (await f.OpenContext().PhieuKiemKes.SingleAsync()).TrangThaiXacNhan);
         Assert.Equal(1, await f.OpenContext().PhieuKiemKes.CountAsync());
+    }
+
+    [SqlServerFact]
+    public async Task PendingCount_BlocksPeriodCloseUntilConfirmed()
+    {
+        await using var f = await TestDatabase.CreateAsync();
+        f.Clock.Today = new(2026, 11, 30);
+        f.Clock.UtcNow = new(2026, 11, 30, 8, 0, 0, DateTimeKind.Utc);
+        var request = Request();
+        Assert.True((await Service(f).CreateAsync(request)).Succeeded);
+        f.Clock.Today = new(2026, 12, 1);
+        f.Clock.UtcNow = new(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+        foreach (var month in new[] { 11, 12 })
+        {
+            var blocked = await AccountingPeriodIntegrationTests.Periods(f)
+                .ChangeStatusAsync(new() { Year = 2026, Month = month, TargetStatus = "Đã chốt" });
+            Assert.Equal(ServiceErrorCode.Conflict, blocked.ErrorCode);
+            Assert.Contains(request.VoucherCode, blocked.Message);
+        }
+        Assert.Equal(0, await f.OpenContext().KyKeToans.CountAsync());
+
+        var confirmed = await Service(f, UserRole.Manager).ConfirmAsync(request.VoucherCode);
+        Assert.True(confirmed.Succeeded, confirmed.Message);
+        var closed = await AccountingPeriodIntegrationTests.Periods(f)
+            .ChangeStatusAsync(new() { Year = 2026, Month = 11, TargetStatus = "Đã chốt" });
+        Assert.True(closed.Succeeded, closed.Message);
     }
 
     [SqlServerFact]

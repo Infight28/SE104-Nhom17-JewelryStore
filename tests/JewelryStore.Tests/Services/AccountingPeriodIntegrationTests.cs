@@ -192,6 +192,87 @@ public sealed class AccountingPeriodIntegrationTests
         Assert.Equal(ServiceErrorCode.Conflict, (await f.Sales().CreateAsync(Sale())).ErrorCode);
     }
 
+    [SqlServerFact]
+    public async Task Close_RequiresEveryEarlierMonthWithTransactionsToBeClosedFirst()
+    {
+        await using var f = await TestDatabase.CreateAsync();
+        SetDay(f, new(2026, 8, 21));
+        await f.ReceiveAsync(10m, 100m);
+        SetDay(f, new(2026, 9, 21));
+        Assert.True((await f.Sales().CreateAsync(Sale(2m))).Succeeded);
+        // Tháng 10 không có giao dịch nên không bắt buộc chốt.
+        await ReportTestData.AddServiceOrderAsync(f, "DV_NOV", new DateTime(2026, 11, 20),
+            ("TT_NOV", new DateTime(2026, 11, 30, 23, 59, 59), 30m));
+        SetDay(f, new(2026, 12, 21));
+
+        foreach (var month in new[] { 8, 9, 11 })
+        {
+            var skipped = await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" });
+            Assert.Equal(ServiceErrorCode.Conflict, skipped.ErrorCode);
+            Assert.Contains($"{month:00}/2026", skipped.Message);
+            var closed = await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = month, TargetStatus = "Đã chốt" });
+            Assert.True(closed.Succeeded, closed.Message);
+        }
+        var last = await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = 12, TargetStatus = "Đã chốt" });
+        Assert.True(last.Succeeded, last.Message);
+        Assert.Equal(4, await f.OpenContext().KyKeToans.CountAsync());
+    }
+
+    [SqlServerFact]
+    public async Task Close_WaitsUntilPendingPurchasesOfTheMonthAreApprovedOrRejected()
+    {
+        await using var f = await TestDatabase.CreateAsync();
+        SetDay(f, new(2026, 11, 21));
+        var db = f.OpenContext();
+        db.PhieuMuaHangs.Add(PendingPurchase("PM_NOV_1", new(2026, 11, 21, 9, 0, 0)));
+        db.PhieuMuaHangs.Add(PendingPurchase("PM_NOV_2", new(2026, 11, 30, 23, 59, 59)));
+        // Phiếu chờ của tháng sau không chặn tháng đang chốt.
+        db.PhieuMuaHangs.Add(PendingPurchase("PM_DEC", new(2026, 12, 1)));
+        await db.SaveChangesAsync();
+        SetDay(f, new(2026, 12, 2));
+
+        foreach (var code in new[] { "PM_NOV_1", "PM_NOV_2" })
+        {
+            var blocked = await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = 11, TargetStatus = "Đã chốt" });
+            Assert.Equal(ServiceErrorCode.Conflict, blocked.ErrorCode);
+            Assert.Contains(code, blocked.Message);
+            Assert.Equal(0, await f.OpenContext().KyKeToans.CountAsync());
+            var manager = f.Purchases(UserRole.Manager);
+            var processed = code == "PM_NOV_1" ? await manager.ApproveAsync(code) : await manager.RejectAsync(code, new() { Reason = "Sai gia" });
+            Assert.True(processed.Succeeded, processed.Message);
+        }
+        var closed = await Periods(f).ChangeStatusAsync(new() { Year = 2026, Month = 11, TargetStatus = "Đã chốt" });
+        Assert.True(closed.Succeeded, closed.Message);
+    }
+
+    private static PhieuMuaHang PendingPurchase(string code, DateTime at) => new()
+    {
+        SoPhieuMua = code, NgayLap = at, MaNCC = "NCC_TEST", MaNV_Lap = "KHO_TEST",
+        ChiTiets = [new() { SoDong = 1, MaSP = TestDatabase.ProductCode, SoLuong = 1m, DonGiaMua = 100m }]
+    };
+
+    [SqlServerFact]
+    public async Task Close_IsNotBlockedByMonthsAlreadySkippedBeforeTheLastClosedPeriod()
+    {
+        await using var f = await TestDatabase.CreateAsync();
+        SetDay(f, new(2026, 11, 21));
+        await f.ReceiveAsync(10m, 100m);
+        var db = f.OpenContext();
+        db.PhieuKiemKes.Add(new PhieuKiemKe { SoPhieuKK = "KK_OLD_STUCK", NgayKiemKe = new(2026, 11, 21), MaNV_KiemKe = "KHO_TEST" });
+        db.PhieuMuaHangs.Add(PendingPurchase("PM_OLD_STUCK", new(2026, 11, 21, 9, 0, 0)));
+        // Dữ liệu có từ trước: tháng 12 đã chốt, tháng 11 bị bỏ qua và không còn chốt được.
+        db.KyKeToans.Add(new KyKeToan { Nam = 2026, Thang = 12, TrangThai = "Đã chốt", MaNV_Chot = "QL_TEST", NgayChot = new(2026, 12, 31) });
+        await db.SaveChangesAsync();
+        SetDay(f, new(2027, 1, 21));
+        var closed = await Periods(f).ChangeStatusAsync(new() { Year = 2027, Month = 1, TargetStatus = "Đã chốt" });
+        Assert.True(closed.Succeeded, closed.Message);
+    }
+
+    private static void SetDay(TestDatabase f, DateOnly day)
+    {
+        f.Clock.Today = day;
+        f.Clock.UtcNow = day.ToDateTime(new TimeOnly(8, 0), DateTimeKind.Utc);
+    }
 }
 
 internal static class ReportTestData

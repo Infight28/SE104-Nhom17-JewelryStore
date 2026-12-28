@@ -41,8 +41,8 @@ public sealed class AccountAuthenticationService(
     public async Task<(NguoiDung? User, string? Error)> ChangePasswordAsync(
         string employeeId, string currentPassword, string newPassword, CancellationToken ct)
     {
-        if (newPassword.Length is < 6 or > 128)
-            return (null, "Mật khẩu mới phải có từ 6 đến 128 ký tự.");
+        if (!EmployeeAccountRules.IsValidPassword(newPassword))
+            return (null, "Mật khẩu mới phải có từ 6 đến 128 ký tự và không được chỉ chứa khoảng trắng.");
         if (currentPassword.Length is 0 or > 128)
             return (null, "Mật khẩu hiện tại không đúng.");
 

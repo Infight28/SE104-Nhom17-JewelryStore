@@ -1,0 +1,86 @@
+/* UI shell: reuse original Obsidian/Champagne Gold design tokens. */
+.grouped-nav { gap: 4px; padding-top: 7px; padding-bottom: 7px; }
+.grouped-nav .nav-dropdown > summary { display: flex; align-items: center; }
+.menu-chevron { font-size: .7rem; opacity: .8; margin-left: 2px; }
+.nav-dropdown:not([open]) > .nav-popover { display: none; }
+.nav-dropdown[open] > summary .menu-chevron { transform: rotate(180deg); }
+.nav-dropdown > summary:focus-visible, .nav-popover a:focus-visible,
+.account-logout:focus-visible, .dashboard-link:focus-visible { outline: 3px solid var(--gold-300); outline-offset: 2px; }
+.account-dropdown { margin-left: auto; }
+.account-dropdown > .account-summary { display: flex; gap: 10px; padding: 4px 9px; }
+.account-popover { left: auto; right: 0; min-width: 210px; }
+.account-popover form { margin: 0; }
+.account-logout { display: block; width: 100%; text-align: left; color: var(--slate-700); border: 0; background: transparent; font: inherit; font-size: .82rem; font-weight: 600; padding: 9px 11px; border-radius: 8px; cursor: pointer; }
+.account-logout:hover { background: var(--gold-50); color: var(--gold-700); }
+.dashboard-metrics, .dashboard-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.dashboard-metrics { margin-bottom: 20px; }
+.dashboard-metric { margin: 0; padding: 19px; border-top: 3px solid var(--gold-500); min-width: 0; }
+.dashboard-metric .kpi-value { font-size: clamp(1.05rem, 1.65vw, 1.5rem); overflow-wrap: anywhere; margin-top: 12px; }
+.dashboard-metric .kpi-label { text-transform: none; font-size: .84rem; min-height: 2.5em; }
+.dashboard-metric .kpi-hint { margin-top: 7px; }
+.dashboard-link { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #fff; color: var(--ink); }
+.dashboard-link strong { color: var(--gold-700); font-size: .9rem; }
+.dashboard-link span { font-size: .78rem; color: var(--slate-500); }
+.dashboard-link:hover { border-color: var(--gold-500); background: var(--gold-50); }
+.vn-month-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.vn-month-picker select { width: auto; min-width: 112px; }
+@media (max-width: 1050px) { .dashboard-metrics, .dashboard-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .studio-header { position: relative; }
+  .grouped-nav { align-items: stretch; }
+  .grouped-nav > .nav-dropdown { position: static; }
+  .grouped-nav > .nav-dropdown > .nav-popover { left: 14px; right: 14px; top: calc(100% + 4px); min-width: 0; }
+  .account-dropdown { max-width: 100%; margin-left: 0; }
+  .account-popover { left: 0; right: auto; min-width: 190px; }
+  .studio-user-meta { overflow-wrap: anywhere; min-width: 0; }
+}
+@media (max-width: 460px) { .dashboard-metrics, .dashboard-links { grid-template-columns: 1fr; } .dashboard-metric .kpi-label { min-height: 0; } }
+@media print { .dashboard-actions { display: none !important; } }
+
+/* Final forms and printing */
+.advanced-filters { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.advanced-filters > summary { cursor: pointer; font-weight: 600; color: var(--gold-700); }
+.advanced-filters[open] > summary { margin-bottom: 12px; }
+.detail-meta { margin-bottom: 16px; }
+.detail-summary { margin-top: 14px; }
+.detail-actions { margin-top: 16px; }
+.filter-bar-plain { background: transparent; border: 0; padding: 0; margin-bottom: 0; }
+.money-nowrap { white-space: nowrap; }
+.btn-inline-action { align-self: flex-start; width: auto; }
+.revenue-summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0 16px; }
+.revenue-summary-card { background: #fbf8f1; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.revenue-summary-card strong { display: block; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--slate-500); margin-bottom: 6px; }
+.revenue-summary-card p { margin: 0; font-size: 1.25rem; font-weight: 700; color: var(--obsidian); font-variant-numeric: lining-nums tabular-nums; }
+.revenue-summary-card.is-total p { color: var(--gold-700); }
+@media (max-width: 780px) { .revenue-summary-grid { grid-template-columns: 1fr; } }
+.print-only { display: none !important; }
+.print-signature-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.print-signature-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media print {
+  .print-only { display: block !important; }
+  .signature-grid.print-only { display: grid !important; }
+  .print-heading { text-align: center; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1.5px solid #222; }
+  .print-heading strong { display: block; font-family: var(--font-serif); font-size: 14pt; letter-spacing: 0.04em; text-transform: uppercase; }
+  .print-heading .print-store-meta { display: block; font-size: 9pt; color: #333; margin-top: 2px; }
+  .print-heading h1 { font-size: 16pt; margin: 6px 0 2px; }
+  .print-document { font-size: 10pt; color: #000; }
+  .print-document p { margin: 5px 0; }
+  .revenue-summary-grid { margin: 10px 0 12px; gap: 10px; }
+  .revenue-summary-card { background: #fff !important; border: 1px solid #bbb; padding: 8px 10px; }
+  .revenue-summary-card p { font-size: 11pt; color: #000 !important; }
+  .table-wrap { overflow: visible !important; }
+  .table { width: 100%; min-width: 0 !important; }
+  .table thead { display: table-header-group; }
+  .table th, .table td { overflow-wrap: break-word; word-break: normal; white-space: normal !important; padding: 5px 6px !important; }
+  .table th:first-child:not([colspan]), .table td:first-child:not([colspan]) { white-space: nowrap !important; width: 38px; text-align: center; }
+  .table .code-mono { overflow-wrap: anywhere; }
+  .table .print-nowrap { white-space: nowrap !important; }
+  .print-table { font-size: 8pt; table-layout: fixed; }
+  .print-table th:first-child { width: 5%; }
+  .print-table th:nth-child(5) { width: 5%; }
+  .print-table tr { break-inside: avoid; }
+  .page-header { margin: 0 0 10px; }
+  .card-title { margin-top: 8px; }
+  .signature-grid { border-top-color: #999; margin-top: 24px; }
+  .signature-box span { color: #333 !important; }
+}

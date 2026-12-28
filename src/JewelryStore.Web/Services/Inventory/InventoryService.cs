@@ -14,7 +14,7 @@ public interface IInventoryService
     Task<ServiceResult<IReadOnlyList<StockAsOfDateItemDto>>> GetStockAsOfDateAsync(DateOnly date, string? productCode = null, CancellationToken cancellationToken = default);
 }
 
-public sealed class InventoryService(ApplicationDbContext db, IClock clock) : IInventoryService
+public sealed class InventoryService(ApplicationDbContext db, IClock clock, ICurrentUserAccessor? currentUser = null) : IInventoryService
 {
     public async Task<IReadOnlyList<ProductStockDto>> SearchStockAsync(StockFilterRequest? filter = null, CancellationToken cancellationToken = default)
     {
@@ -40,6 +40,16 @@ public sealed class InventoryService(ApplicationDbContext db, IClock clock) : II
     public async Task<ServiceResult<IReadOnlyList<StockAsOfDateItemDto>>> GetStockAsOfDateAsync(
         DateOnly date, string? productCode = null, CancellationToken cancellationToken = default)
     {
+        if (currentUser is not null)
+        {
+            var actor = currentUser.GetCurrentUser();
+            var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
+            if (!access.Succeeded)
+                return ServiceResult<IReadOnlyList<StockAsOfDateItemDto>>.Fail(access.ErrorCode, access.Errors.ToArray());
+            if (!actor.EffectiveCanViewInventoryReport)
+                return ServiceResult<IReadOnlyList<StockAsOfDateItemDto>>.Forbidden("Bạn không có quyền xem tồn kho theo ngày.");
+        }
+
         if (date == default || date > clock.Today || date == DateOnly.MaxValue)
             return ServiceResult<IReadOnlyList<StockAsOfDateItemDto>>.Validation("Ngày tra cứu tồn kho không hợp lệ.");
         var start = new DateOnly(date.Year, date.Month, 1).ToDateTime(TimeOnly.MinValue);
@@ -48,10 +58,28 @@ public sealed class InventoryService(ApplicationDbContext db, IClock clock) : II
         IReadOnlyList<MonthlyInventoryRowDto> rows;
         var period = await db.KyKeToans.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Nam == date.Year && x.Thang == date.Month, cancellationToken);
-        if (period is not null && period.TrangThai != "Mở" && endExclusive == start.AddMonths(1))
-            rows = await InventoryQueries.ReadSnapshotAsync(db, period.MaKy, cancellationToken);
+        if (period is not null && period.TrangThai != "Mở")
+        {
+            if (endExclusive == start.AddMonths(1))
+            {
+                rows = await InventoryQueries.ReadSnapshotAsync(db, period.MaKy, cancellationToken);
+            }
+            else
+            {
+                var snapshotProductIds = (await db.BaoCaoTonKhoThangs.AsNoTracking()
+                    .Where(x => x.MaKy == period.MaKy)
+                    .Select(x => x.MaSP)
+                    .ToListAsync(cancellationToken))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                rows = (await InventoryQueries.ReadLiveAsync(db, start, endExclusive, cancellationToken))
+                    .Where(x => snapshotProductIds.Contains(x.ProductCode))
+                    .ToList();
+            }
+        }
         else
+        {
             rows = await InventoryQueries.ReadLiveAsync(db, start, endExclusive, cancellationToken);
+        }
         await transaction.CommitAsync(cancellationToken);
         var selected = rows.Where(x => string.IsNullOrWhiteSpace(productCode) || string.Equals(x.ProductCode, productCode, StringComparison.OrdinalIgnoreCase))
             .Select(x => new StockAsOfDateItemDto(x.ProductCode, x.ProductName, x.UnitName, date, x.ClosingQuantity)).ToList();

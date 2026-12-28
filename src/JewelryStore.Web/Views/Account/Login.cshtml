@@ -1,6 +1,6 @@
 @model LoginViewModel
 @{
-    ViewData["Title"] = "Đăng nhập hệ thống";
+    ViewData["Title"] = "Đăng nhập";
     ViewData["StandaloneLayout"] = true;
 }
 
@@ -9,10 +9,9 @@
         <section class="login-showcase" aria-label="SevenTeen Jewellers">
             <div>
                 <span class="badge badge-gold" style="background:rgba(216,181,106,0.22);color:var(--gold-200);border:1px solid rgba(216,181,106,0.4);">
-                    SEVENTEEN JEWELLERS • NHÓM 17 SE104
+                    NHÓM 17 · SE104
                 </span>
-                <h1>Quản lý <em>Vàng Bạc &amp; Đá Quý</em> chuẩn mực</h1>
-                <p>Cổng nội bộ dành cho Quản lý cửa hàng, Nhân viên bán hàng và Nhân viên kho.</p>
+                <h1>Quản lý cửa hàng <em>vàng bạc đá quý</em></h1>
             </div>
 
             <div class="login-3d-stage">
@@ -28,21 +27,19 @@
                         <div class="glare-layer" aria-hidden="true"></div>
                         <img src="~/images/hero-showcase.jpg" alt="Bộ sưu tập trang sức SevenTeen Jewellers" />
                         <div class="login-3d-caption">
-                            <div style="font-size:0.7rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--gold-200);font-weight:700;">HỆ THỐNG NỘI BỘ 3 VAI TRÒ</div>
                             <div style="font-family:var(--font-serif);font-size:1.35rem;color:#fff;font-weight:600;">SevenTeen Jewellers</div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <p style="font-size:0.76rem;">Quản lý cửa hàng • Nhân viên bán hàng • Nhân viên kho</p>
         </section>
 
         <section class="login-form-side" aria-labelledby="login-heading">
             <div style="margin-bottom:18px;">
-                <div style="font-size:0.74rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-600);font-weight:700;">ĐĂNG NHẬP NHÂN SỰ</div>
-                <h2 id="login-heading" style="font-size:1.95rem;color:var(--obsidian);margin-top:4px;">SevenTeen Jewellers</h2>
-                <p class="muted" style="margin:4px 0 0;">Đăng nhập bằng tài khoản nhân viên được cấp.</p>
+                <div style="font-size:0.74rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--gold-600);font-weight:700;">SEVENTEEN JEWELLERS</div>
+                <h2 id="login-heading" style="font-size:1.95rem;color:var(--obsidian);margin-top:4px;">Đăng nhập</h2>
+                <p class="muted" style="margin:4px 0 0;">Nhập tên đăng nhập và mật khẩu để tiếp tục.</p>
             </div>
 
             <partial name="_Alerts" />
@@ -64,7 +61,7 @@
                     <span asp-validation-for="Password" id="password-error" class="field-validation-error"></span>
                 </div>
 
-                <button type="submit" class="btn btn-primary" style="width:100%;padding:11px 16px;margin-top:6px;">Đăng nhập hệ thống</button>
+                <button type="submit" class="btn btn-primary" style="width:100%;padding:11px 16px;margin-top:6px;">Đăng nhập</button>
             </form>
         </section>
     </div>

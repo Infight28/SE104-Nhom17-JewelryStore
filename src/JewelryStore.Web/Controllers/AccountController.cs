@@ -2,6 +2,9 @@ using System.Security.Claims;
 using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.ViewModels;
 using JewelryStore.Web.Services.Auth;
+using JewelryStore.Web.Services.Common;
+using JewelryStore.Web.Services.Reports;
+using JewelryStore.Web.Models.DTOs.Common;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
@@ -40,7 +43,27 @@ public sealed class AccountController(AccountAuthenticationService authenticatio
     }
 
     [HttpGet]
-    public IActionResult Index() => View();
+    public async Task<IActionResult> Index([FromServices] ICurrentUserAccessor currentUser,
+        [FromServices] IClock clock, [FromServices] ILogger<AccountController> logger, CancellationToken ct)
+    {
+        try
+        {
+            var result = await DashboardPageQuery.LoadAsync(db, currentUser, clock, ct);
+            if (result.ErrorCode == ServiceErrorCode.Forbidden) return Forbid();
+            if (result.Succeeded && result.Data is not null) return View(result.Data);
+            ModelState.AddModelError("", "Chưa thể tải số liệu tổng quan. Vui lòng thử lại.");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Unable to load dashboard.");
+            ModelState.AddModelError("", "Chưa thể tải số liệu tổng quan. Vui lòng thử lại.");
+        }
+        Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        return View(new DashboardPageViewModel(clock.Today, Array.Empty<DashboardMetric>(), null));
+    }
+
+    [HttpGet]
+    public IActionResult Profile() => View();
 
     [HttpPost]
     public async Task<IActionResult> Logout()

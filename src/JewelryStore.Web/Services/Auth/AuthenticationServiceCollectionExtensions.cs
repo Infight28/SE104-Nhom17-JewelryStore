@@ -11,6 +11,7 @@ public static class AuthenticationServiceCollectionExtensions
     {
         services.AddScoped<IPasswordHasher<NguoiDung>, PasswordHasher<NguoiDung>>();
         services.AddScoped<AccountAuthenticationService>();
+        services.AddScoped<IAccountAdminService, AccountAdminService>();
         services.AddScoped<AccountCookieEvents>();
         services.AddAuthentication(AuthConstants.Scheme).AddCookie(AuthConstants.Scheme, options =>
         {
@@ -51,6 +52,7 @@ public static class AuthenticationServiceCollectionExtensions
                 }));
             options.OnRejected = async (context, cancellationToken) =>
             {
+                context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
                 context.HttpContext.Response.Headers.RetryAfter = "60";
                 await context.HttpContext.Response.WriteAsync(
                     "Bạn đã thử đăng nhập nhiều lần. Vui lòng chờ một phút rồi thử lại.", cancellationToken);
