@@ -4,6 +4,7 @@ using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.Entities;
 using JewelryStore.Web.Services.Common;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace JewelryStore.Web.Services.Catalog;
@@ -55,21 +56,36 @@ public sealed class UnitService : IUnitService
         if (name.Length is 0 or > 50)
             return ServiceResult<UnitDto>.Validation("Tên đơn vị tính phải có từ 1 đến 50 ký tự.");
 
-        if (await _db.DonViTinhs.AnyAsync(x => x.TenDVT.ToLower() == name.ToLower(), cancellationToken))
-            return ServiceResult<UnitDto>.Conflict("Tên đơn vị tính đã tồn tại.");
-
-        var codes = await _db.DonViTinhs.Select(x => x.MaDVT).ToListAsync(cancellationToken);
-        var entity = new DonViTinh
+        try
         {
-            MaDVT = ValidationHelpers.GenerateNextCode("DVT", codes, 3),
-            TenDVT = name,
-            ChoPhepSoLe = request.AllowDecimal
-        };
-        _db.DonViTinhs.Add(entity);
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        return saved.Succeeded
-            ? ServiceResult<UnitDto>.Ok(new UnitDto(entity.MaDVT, entity.MaDVT, name, entity.ChoPhepSoLe, false), "Thêm đơn vị tính thành công.")
-            : ServiceResult<UnitDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var createLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:DONVITINH", cancellationToken);
+            if (!createLock.Succeeded)
+                return ServiceResult<UnitDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
+
+            if (await _db.DonViTinhs.AnyAsync(x => x.TenDVT.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<UnitDto>.Conflict("Tên đơn vị tính đã tồn tại.");
+
+            var codes = await _db.DonViTinhs.Select(x => x.MaDVT).ToListAsync(cancellationToken);
+            var entity = new DonViTinh
+            {
+                MaDVT = ValidationHelpers.GenerateNextCode("DVT", codes, 3),
+                TenDVT = name,
+                ChoPhepSoLe = request.AllowDecimal
+            };
+            _db.DonViTinhs.Add(entity);
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<UnitDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<UnitDto>.Ok(new UnitDto(entity.MaDVT, entity.MaDVT, name, entity.ChoPhepSoLe, false), "Thêm đơn vị tính thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<UnitDto>();
+        }
     }
 
     public async Task<ServiceResult<UnitDto>> UpdateAsync(string id, UpdateUnitRequest request, CancellationToken cancellationToken = default)
@@ -154,7 +170,27 @@ internal static class CatalogGuards
         || await db.CtPhieuKiemKes.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken)
         || await db.BaoCaoTonKhoThangs.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken);
 
-    public static bool IsMoneyInRange(decimal value) => value >= 0m && value <= 99999999999999999.99m;
+    public static bool IsMoneyInRange(decimal value) => value >= 0m && value <= ValidationHelpers.MaxMoney;
+
+    public static async Task<ServiceResult> AcquireCreateLockAsync(
+        ApplicationDbContext db, string resourceName, CancellationToken cancellationToken)
+    {
+        if (!db.Database.IsSqlServer())
+            return ServiceResult.Ok();
+
+        var resultParam = new SqlParameter("@Result", SqlDbType.Int) { Direction = ParameterDirection.Output };
+        var resourceParam = new SqlParameter("@Resource", SqlDbType.NVarChar, 255) { Value = resourceName };
+        await db.Database.ExecuteSqlRawAsync(
+            "EXEC @Result = sp_getapplock @Resource = @Resource, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 15000;",
+            [resultParam, resourceParam],
+            cancellationToken);
+        return resultParam.Value is int code && code >= 0
+            ? ServiceResult.Ok()
+            : ServiceResult.Conflict("Hệ thống đang xử lý thao tác tạo danh mục khác. Vui lòng thử lại.");
+    }
+
+    public static ServiceResult<T> WriteConflict<T>() =>
+        ServiceResult<T>.Conflict("Dữ liệu đã thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.");
 
     public static async Task<ServiceResult> SaveAsync(ApplicationDbContext db, CancellationToken cancellationToken)
     {
@@ -163,7 +199,7 @@ internal static class CatalogGuards
             await db.SaveChangesAsync(cancellationToken);
             return ServiceResult.Ok();
         }
-        catch (DbUpdateException)
+        catch (Exception exception) when (exception is DbUpdateException || DatabaseWriteConflicts.IsWriteConflict(exception))
         {
             db.ChangeTracker.Clear();
             return ServiceResult.Conflict("Dữ liệu đã thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.");

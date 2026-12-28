@@ -62,26 +62,41 @@ public sealed class ProductTypeService : IProductTypeService
 
         var name = request.Name.Trim();
         var unitId = request.UnitId.Trim();
-        var unit = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == unitId, cancellationToken);
-        if (unit is null)
-            return ServiceResult<ProductTypeDto>.Validation("Đơn vị tính không tồn tại.");
-        if (await _db.LoaiSanPhams.AnyAsync(x => x.TenLoaiSP.ToLower() == name.ToLower(), cancellationToken))
-            return ServiceResult<ProductTypeDto>.Conflict("Tên loại sản phẩm đã tồn tại.");
-
-        var codes = await _db.LoaiSanPhams.Select(x => x.MaLoaiSP).ToListAsync(cancellationToken);
-        var entity = new LoaiSanPham
+        try
         {
-            MaLoaiSP = ValidationHelpers.GenerateNextCode("LSP", codes, 3),
-            TenLoaiSP = name,
-            MaDVT = unit.MaDVT,
-            DonViTinh = unit,
-            PhanTramLoiNhuan = request.ProfitRate
-        };
-        _db.LoaiSanPhams.Add(entity);
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        return saved.Succeeded
-            ? ServiceResult<ProductTypeDto>.Ok(Map(entity, false), "Thêm loại sản phẩm thành công.")
-            : ServiceResult<ProductTypeDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var createLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:LOAISANPHAM", cancellationToken);
+            if (!createLock.Succeeded)
+                return ServiceResult<ProductTypeDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
+
+            var unit = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == unitId, cancellationToken);
+            if (unit is null)
+                return ServiceResult<ProductTypeDto>.Validation("Đơn vị tính không tồn tại.");
+            if (await _db.LoaiSanPhams.AnyAsync(x => x.TenLoaiSP.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<ProductTypeDto>.Conflict("Tên loại sản phẩm đã tồn tại.");
+
+            var codes = await _db.LoaiSanPhams.Select(x => x.MaLoaiSP).ToListAsync(cancellationToken);
+            var entity = new LoaiSanPham
+            {
+                MaLoaiSP = ValidationHelpers.GenerateNextCode("LSP", codes, 3),
+                TenLoaiSP = name,
+                MaDVT = unit.MaDVT,
+                DonViTinh = unit,
+                PhanTramLoiNhuan = request.ProfitRate
+            };
+            _db.LoaiSanPhams.Add(entity);
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<ProductTypeDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<ProductTypeDto>.Ok(Map(entity, false), "Thêm loại sản phẩm thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<ProductTypeDto>();
+        }
     }
 
     public async Task<ServiceResult<ProductTypeDto>> UpdateAsync(string id, UpdateProductTypeRequest request, CancellationToken cancellationToken = default)
@@ -119,6 +134,10 @@ public sealed class ProductTypeService : IProductTypeService
 
         if (entity.PhanTramLoiNhuan != request.ProfitRate)
         {
+            var productPrices = await products.Select(x => x.DonGiaMua).ToListAsync(cancellationToken);
+            if (productPrices.Any(price => !ValidationHelpers.TryCalculateSellingPrice(price, request.ProfitRate, out _)))
+                return ServiceResult<ProductTypeDto>.Validation("Tỷ lệ lợi nhuận mới làm giá bán của sản phẩm thuộc loại này vượt giới hạn lưu trữ cho phép.");
+
             _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
             {
                 LoaiQuyDinh = "PhanTramLoiNhuan",

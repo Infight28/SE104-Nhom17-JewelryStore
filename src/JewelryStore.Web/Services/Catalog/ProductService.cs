@@ -79,27 +79,46 @@ public sealed class ProductService : IProductService
         if (!validation.Succeeded)
             return ServiceResult<ProductDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
-            .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
-        if (type is null)
-            return ServiceResult<ProductDto>.Validation("Loại sản phẩm không tồn tại.");
-
-        var codes = await _db.SanPhams.Select(x => x.MaSP).ToListAsync(cancellationToken);
-        var entity = new SanPham
+        try
         {
-            MaSP = ValidationHelpers.GenerateNextCode("SP", codes, 3),
-            TenSP = request.Name.Trim(),
-            MaLoaiSP = type.MaLoaiSP,
-            LoaiSanPham = type,
-            DonGiaMua = ValidationHelpers.RoundMoney(request.PurchasePrice),
-            SoLuongTon = 0m,
-            TinhTrang = request.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh"
-        };
-        _db.SanPhams.Add(entity);
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        return saved.Succeeded
-            ? ServiceResult<ProductDto>.Ok(Map(entity, false), "Thêm sản phẩm thành công.")
-            : ServiceResult<ProductDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var createLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:SANPHAM", cancellationToken);
+            if (!createLock.Succeeded)
+                return ServiceResult<ProductDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
+
+            var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
+                .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
+            if (type is null)
+                return ServiceResult<ProductDto>.Validation("Loại sản phẩm không tồn tại.");
+
+            var price = ValidationHelpers.RoundMoney(request.PurchasePrice);
+            if (!ValidationHelpers.TryCalculateSellingPrice(price, type.PhanTramLoiNhuan, out _))
+                return ServiceResult<ProductDto>.Validation("Giá bán tính từ giá mua và tỷ lệ lợi nhuận vượt giới hạn lưu trữ cho phép.");
+
+            var codes = await _db.SanPhams.Select(x => x.MaSP).ToListAsync(cancellationToken);
+            var entity = new SanPham
+            {
+                MaSP = ValidationHelpers.GenerateNextCode("SP", codes, 3),
+                TenSP = request.Name.Trim(),
+                MaLoaiSP = type.MaLoaiSP,
+                LoaiSanPham = type,
+                DonGiaMua = price,
+                SoLuongTon = 0m,
+                TinhTrang = request.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh"
+            };
+            _db.SanPhams.Add(entity);
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<ProductDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<ProductDto>.Ok(Map(entity, false), "Thêm sản phẩm thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<ProductDto>();
+        }
     }
 
     public async Task<ServiceResult<ProductDto>> UpdateAsync(string id, UpdateProductRequest request, CancellationToken cancellationToken = default)
@@ -129,6 +148,8 @@ public sealed class ProductService : IProductService
         var price = ValidationHelpers.RoundMoney(request.PurchasePrice);
         if (hasReferences && price != entity.DonGiaMua)
             return ServiceResult<ProductDto>.Conflict("Giá mua hiện hành của sản phẩm đã giao dịch được cập nhật qua phiếu mua hợp lệ.");
+        if (!ValidationHelpers.TryCalculateSellingPrice(price, type.PhanTramLoiNhuan, out _))
+            return ServiceResult<ProductDto>.Validation("Giá bán tính từ giá mua và tỷ lệ lợi nhuận vượt giới hạn lưu trữ cho phép.");
 
         entity.TenSP = request.Name.Trim();
         entity.MaLoaiSP = type.MaLoaiSP;
@@ -169,8 +190,9 @@ public sealed class ProductService : IProductService
             return ServiceResult.Validation("Tên sản phẩm phải có từ 1 đến 150 ký tự.");
         if (string.IsNullOrWhiteSpace(request.ProductTypeId) || request.ProductTypeId.Trim().Length > 20)
             return ServiceResult.Validation("Mã loại sản phẩm không hợp lệ.");
-        if (!CatalogGuards.IsMoneyInRange(request.PurchasePrice))
-            return ServiceResult.Validation("Giá mua sản phẩm phải không âm và không vượt mức lưu trữ cho phép.");
+        if (!CatalogGuards.IsMoneyInRange(request.PurchasePrice)
+            || ValidationHelpers.RoundMoney(request.PurchasePrice) != request.PurchasePrice)
+            return ServiceResult.Validation("Giá mua sản phẩm phải không âm, tối đa 2 chữ số thập phân và không vượt mức lưu trữ cho phép.");
         return ServiceResult.Ok();
     }
 

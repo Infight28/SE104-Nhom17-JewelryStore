@@ -105,13 +105,14 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         var profitText = (profitPercent ?? "").Trim();
         var quantityText = (quantity ?? "").Trim();
         var productTypes = await types.GetAllAsync(ct);
+        var allUnits = await units.GetAllAsync(ct);
         var page = new StockLookupPageViewModel(query, productTypeId, level, productTypes, [])
-        { UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText };
+        { Units = allUnits, UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText };
         var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua");
         var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận");
         var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn");
         if (state is not ("all" or "active" or "inactive")) ModelState.AddModelError("", "Tình trạng sản phẩm không hợp lệ.");
-        if (unit.Length > 0 && !productTypes.Any(t => t.UnitId == unit)) ModelState.AddModelError("", "Đơn vị tính không hợp lệ.");
+        if (unit.Length > 0 && !allUnits.Any(u => string.Equals(u.Id, unit, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("", "Đơn vị tính không hợp lệ.");
         if (!ModelState.IsValid) return View(page);
         var rows = await inventory.SearchStockAsync(new StockFilterRequest
         {
@@ -120,7 +121,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         }, ct);
         var map = productTypes.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
         return View(page with { Rows = rows.Where(p =>
-            (unit.Length == 0 || (map.TryGetValue(p.ProductTypeCode, out var t) && t.UnitId == unit)) &&
+            (unit.Length == 0 || (map.TryGetValue(p.ProductTypeCode, out var t) && string.Equals(t.UnitId, unit, StringComparison.OrdinalIgnoreCase))) &&
             (!price.HasValue || p.PurchasePrice == price.Value) &&
             (!profit.HasValue || (map.TryGetValue(p.ProductTypeCode, out var pt) && pt.ProfitRate * 100m == profit.Value)) &&
             (!amount.HasValue || p.CurrentStock == amount.Value)).ToArray() });

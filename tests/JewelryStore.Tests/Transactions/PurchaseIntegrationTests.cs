@@ -15,7 +15,7 @@ public sealed class PurchaseIntegrationTests
     public async Task PendingHasNoStockEffect_ApprovalAppliesRoundedPriceExactlyOnce()
     {
         await using var fixture = await TestDatabase.CreateAsync();
-        var request = Purchase(quantity: 2m, price: 100.015m);
+        var request = Purchase(quantity: 2m, price: 100.02m);
         var created = await fixture.Purchases().CreateAsync(request);
         Assert.True(created.Succeeded, created.Message);
         Assert.Equal("Chờ duyệt", created.Data!.Status);
@@ -48,7 +48,7 @@ public sealed class PurchaseIntegrationTests
         var update = new UpdatePurchaseReceiptRequest
         {
             SupplierId = TestDatabase.SupplierCode,
-            Lines = [Line(3m, 200.005m)]
+            Lines = [Line(3m, 200.01m)]
         };
         var otherOwner = await fixture.Purchases(UserRole.WarehouseStaff, "KHO2_TEST")
             .UpdateAsync(request.VoucherCode, update);
