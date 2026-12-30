@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace JewelryStore.Web.Controllers;
 
-[Authorize(Roles = AuthConstants.Manager + "," + AuthConstants.Warehouse)]
+[RequireRight(StoreRights.InventoryReport)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class InventoryReportsController(
     ISalesInventoryReportService reports,

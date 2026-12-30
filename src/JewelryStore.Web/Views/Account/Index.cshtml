@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = "Tổng quan";
     var manager = User.IsInRole("QuanLy");
-    var sales = User.IsInRole("NhanVienBanHang");
     var warehouse = User.IsInRole("NhanVienKho");
     var fullName = User.FindFirst(ClaimTypes.Name)?.Value ?? "";
     var month = Model.Today.ToString("MM/yyyy");
@@ -39,19 +38,16 @@
             <a class="dashboard-link" asp-controller="ReportPages" asp-action="Revenue"><strong>Báo cáo doanh thu</strong><span>Doanh thu bán hàng và dịch vụ</span></a>
             <a class="dashboard-link" asp-controller="InventoryReports" asp-action="Index"><strong>Xem báo cáo tồn kho</strong><span>Số liệu nhập, xuất và tồn</span></a>
         }
-        @if (sales)
+        @if (!manager)
         {
-            <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales"><strong>Lập phiếu bán</strong><span>Ghi nhận bán hàng</span></a>
-            <a class="dashboard-link" asp-controller="ServicePages" asp-action="Create"><strong>Lập phiếu dịch vụ</strong><span>Tiếp nhận yêu cầu dịch vụ</span></a>
-            <a class="dashboard-link" asp-controller="ServicePages" asp-action="StatusBoard" asp-route-lineStatus="Chưa giao"><strong>Theo dõi dịch vụ</strong><span>Tra cứu các hạng mục chưa giao</span></a>
+            @if (User.HasRight(StoreRights.Sale)) { <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales"><strong>Lập phiếu bán</strong><span>Ghi nhận bán hàng</span></a> }
+            @if (User.HasRight(StoreRights.Service)) { <a class="dashboard-link" asp-controller="ServicePages" asp-action="Create"><strong>Lập phiếu dịch vụ</strong><span>Tiếp nhận yêu cầu dịch vụ</span></a> }
+            @if (User.HasRight(StoreRights.Service)) { <a class="dashboard-link" asp-controller="ServicePages" asp-action="StatusBoard" asp-route-lineStatus="Chưa giao"><strong>Theo dõi dịch vụ</strong><span>Tra cứu các hạng mục chưa giao</span></a> }
+            @if (User.HasRight(StoreRights.Purchase)) { <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases"><strong>Lập phiếu mua</strong><span>Ghi nhận hàng nhập chờ duyệt</span></a> }
+            @if (User.HasRight(StoreRights.Stocktake)) { <a class="dashboard-link" asp-controller="StocktakePages" asp-action="Create"><strong>Lập phiếu kiểm kê</strong><span>Đối chiếu số lượng thực tế</span></a> }
             <a class="dashboard-link" asp-controller="CatalogPages" asp-action="StockLookup"><strong>Tra cứu tồn kho</strong><span>Kiểm tra sản phẩm còn hàng</span></a>
-        }
-        @if (warehouse)
-        {
-            <a class="dashboard-link" asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases"><strong>Lập phiếu mua</strong><span>Ghi nhận hàng nhập chờ duyệt</span></a>
-            <a class="dashboard-link" asp-controller="StocktakePages" asp-action="Create"><strong>Lập phiếu kiểm kê</strong><span>Đối chiếu số lượng thực tế</span></a>
-            <a class="dashboard-link" asp-controller="CatalogPages" asp-action="StockLookup"><strong>Tra cứu tồn kho</strong><span>Xem tồn hiện hành</span></a>
-            <a class="dashboard-link" asp-controller="InventoryReports" asp-action="Index"><strong>Lập báo cáo tồn kho</strong><span>Tổng hợp số liệu theo tháng</span></a>
+            @if (User.HasRight(StoreRights.InventoryReport)) { <a class="dashboard-link" asp-controller="InventoryReports" asp-action="Index"><strong>@(warehouse ? "Lập báo cáo tồn kho" : "Xem báo cáo tồn kho")</strong><span>Tổng hợp số liệu theo tháng</span></a> }
+            @if (User.HasRight(StoreRights.RevenueReport)) { <a class="dashboard-link" asp-controller="ReportPages" asp-action="Revenue"><strong>Báo cáo doanh thu</strong><span>Doanh thu bán hàng và dịch vụ</span></a> }
         }
     </div>
 </section>

@@ -21,6 +21,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<NhaCungCap> NhaCungCaps => Set<NhaCungCap>();
     public DbSet<DichVu> DichVus => Set<DichVu>();
     public DbSet<NguoiDung> NguoiDungs => Set<NguoiDung>();
+    public DbSet<QuyenNguoiDung> QuyenNguoiDungs => Set<QuyenNguoiDung>();
     public DbSet<ThamSo> ThamSos => Set<ThamSo>();
 
     // Nhóm 3: Mua bán hàng

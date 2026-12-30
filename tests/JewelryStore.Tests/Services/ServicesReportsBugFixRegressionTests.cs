@@ -318,10 +318,10 @@ public sealed class ServicesReportsBugFixRegressionTests
 
         var catalog = new ServiceCatalogService(fixture.OpenContext(), fixture.Actor(UserRole.Manager), fixture.Clock);
         Assert.Equal(ServiceErrorCode.ValidationError,
-            (await catalog.CreateAsync(new() { Code = "DV_SUB1", Name = "Lẻ xu", BasicPrice = 100.004m })).ErrorCode);
+            (await catalog.CreateAsync(new() { Name = "Lẻ xu", BasicPrice = 100.004m })).ErrorCode);
         Assert.Equal(ServiceErrorCode.ValidationError,
             (await catalog.UpdateAsync(ServiceCode, new() { Name = "Lẻ xu", BasicPrice = 100.005m, IsActive = true })).ErrorCode);
-        Assert.True((await catalog.CreateAsync(new() { Code = "DV_EXACT", Name = "Chẵn xu", BasicPrice = 100.000m })).Succeeded);
+        Assert.True((await catalog.CreateAsync(new() { Name = "Chẵn xu", BasicPrice = 100.000m })).Succeeded);
 
         var db = fixture.OpenContext();
         var orders = new ServiceOrderService(db, new PeriodLockChecker(db), fixture.Actor(UserRole.SalesStaff), fixture.Clock);
@@ -508,7 +508,7 @@ public sealed class ServicesReportsBugFixRegressionTests
 
         var blockedKkHtml = WebUtility.HtmlDecode(await manager.GetStringAsync("/stocktakes/KK_PENDING_CLOSED/details"));
         Assert.DoesNotContain("Xác nhận kiểm kê</button>", blockedKkHtml);
-        Assert.Contains("Kỳ kế toán của phiếu hoặc kỳ hiện tại đã chốt hoặc khóa nên không thể xác nhận phiếu kiểm kê này.", blockedKkHtml);
+        Assert.Contains("Kỳ kế toán của phiếu hoặc kỳ hiện tại đã chốt hoặc khóa nên không thể sửa, xác nhận hoặc từ chối phiếu kiểm kê này.", blockedKkHtml);
 
         var periodHtml = WebUtility.HtmlDecode(await manager.GetStringAsync("/reports/period?yearMonth=2026-12"));
         Assert.Contains("HTTP QL_TEST (QL_TEST)", periodHtml);

@@ -20,6 +20,7 @@ public interface IProductService
 
 public sealed class ProductService : IProductService
 {
+    private const string DuplicateNameMessage = "Tên sản phẩm đã tồn tại.";
     private readonly ApplicationDbContext _db;
     private readonly ICurrentUserAccessor _currentUser;
 
@@ -98,6 +99,10 @@ public sealed class ProductService : IProductService
             if (!createLock.Succeeded)
                 return ServiceResult<ProductDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
 
+            var name = request.Name.Trim();
+            if (await _db.SanPhams.AnyAsync(x => x.TenSP.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<ProductDto>.Conflict(DuplicateNameMessage);
+
             var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
                 .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
             if (type is null)
@@ -111,7 +116,7 @@ public sealed class ProductService : IProductService
             var entity = new SanPham
             {
                 MaSP = ValidationHelpers.GenerateNextCode("SP", codes, 3),
-                TenSP = request.Name.Trim(),
+                TenSP = name,
                 MaLoaiSP = type.MaLoaiSP,
                 LoaiSanPham = type,
                 DonGiaMua = price,
@@ -145,10 +150,19 @@ public sealed class ProductService : IProductService
         try
         {
             await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var nameLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:SANPHAM", cancellationToken);
+            if (!nameLock.Succeeded)
+                return ServiceResult<ProductDto>.Fail(nameLock.ErrorCode, nameLock.Errors.ToArray());
             var entity = await _db.SanPhams.Include(x => x.LoaiSanPham).ThenInclude(x => x.DonViTinh)
                 .FirstOrDefaultAsync(x => x.MaSP == id.Trim(), cancellationToken);
             if (entity is null)
                 return ServiceResult<ProductDto>.NotFound("Không tìm thấy sản phẩm.");
+
+            // Dữ liệu cũ có thể đã trùng tên: chỉ chặn khi đổi tên để vẫn sửa được các thông tin khác.
+            var name = request.Name.Trim();
+            if (CatalogGuards.IsRenamed(entity.TenSP, name)
+                && await _db.SanPhams.AnyAsync(x => x.MaSP != entity.MaSP && x.TenSP.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<ProductDto>.Conflict(DuplicateNameMessage);
 
             var type = await _db.LoaiSanPhams.Include(x => x.DonViTinh)
                 .FirstOrDefaultAsync(x => x.MaLoaiSP == request.ProductTypeId.Trim(), cancellationToken);
@@ -169,7 +183,7 @@ public sealed class ProductService : IProductService
             if (!ValidationHelpers.TryCalculateSellingPrice(price, type.PhanTramLoiNhuan, out _))
                 return ServiceResult<ProductDto>.Validation("Giá bán tính từ giá mua và tỷ lệ lợi nhuận vượt giới hạn lưu trữ cho phép.");
 
-            entity.TenSP = request.Name.Trim();
+            entity.TenSP = name;
             entity.MaLoaiSP = type.MaLoaiSP;
             entity.LoaiSanPham = type;
             entity.DonGiaMua = price;

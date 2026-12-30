@@ -22,7 +22,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
 {
     private const decimal MaxMoney = 99999999999999999.99m;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-    private bool IsSales => User.IsInRole(AuthConstants.Sales);
+    private bool CanWrite => User.HasRight(StoreRights.Service);
     private string ActorId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     private string Today => clock.Today.ToString("yyyy-MM-dd", Invariant);
 
@@ -63,7 +63,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         return View("Index", new ServiceVoucherListPage(filter, rows, statusBoard, lineStatus));
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpGet("create")]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
@@ -78,7 +78,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         }, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("create")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind(Prefix = "Input")] ServiceVoucherInput input, CancellationToken ct)
@@ -119,7 +119,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
     public Task<IActionResult> Details([FromRoute] string code, CancellationToken ct) =>
         DetailPage(code, null, ct);
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/collect")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Collect([FromRoute] string code,
@@ -154,7 +154,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         return await DetailPage(code, input, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/lines/{lineId:long}/deliver")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Deliver([FromRoute] string code, [FromRoute] long lineId,
@@ -171,7 +171,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
     }
 
     // Reversal is a per-account right restricted strictly to active sales staff.
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/lines/{lineId:long}/revert")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Revert([FromRoute] string code, [FromRoute] long lineId,
@@ -191,7 +191,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
     }
 
     private Task<bool> HasRevertRight(CancellationToken ct) =>
-        !IsSales
+        !CanWrite
             ? Task.FromResult(false)
             : db.NguoiDungs.AsNoTracking().AnyAsync(x =>
                 x.MaNV == ActorId
@@ -209,7 +209,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         // sum from the receipt list consistently with its own balance, without writing anything.
         var current = order.Data with { TotalCollected = receipts.Data.Sum(x => x.Amount) };
         var open = !await periodLock.IsDateLockedAsync(clock.Today, ct);
-        var canCollect = IsSales && open && current.TotalRemaining > 0m;
+        var canCollect = CanWrite && open && current.TotalRemaining > 0m;
         if (payment is null)
         {
             payment = new ServiceCollectInput { PaymentDate = Today };
@@ -221,7 +221,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             }
         }
         return View("Details", new ServiceVoucherDetailPage(current, receipts.Data, payment,
-            canCollect, IsSales && open, open && await HasRevertRight(ct), open, Today));
+            canCollect, CanWrite && open, open && await HasRevertRight(ct), open, Today));
     }
 
     private async Task<IActionResult> Editor(ServiceVoucherInput input, CancellationToken ct)

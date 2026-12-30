@@ -17,4 +17,8 @@ public class NguoiDung
 
     public string TinhTrang { get; set; }
         = "Đang làm việc";
+
+    /// <summary>Phần quyền khác với mặc định của vai trò.</summary>
+    public ICollection<QuyenNguoiDung> Quyens { get; set; }
+        = new List<QuyenNguoiDung>();
 }

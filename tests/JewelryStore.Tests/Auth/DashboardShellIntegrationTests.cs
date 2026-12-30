@@ -60,14 +60,14 @@ public sealed class DashboardShellIntegrationTests
         { VoucherCode = "PB_DASH_REAL", ReceivedAmount = 110m, Lines = [new() { ProductId = TestDatabase.ProductCode, Quantity = 1m }] })).Succeeded);
         var db = f.Database.OpenContext();
         Assert.True((await new ServiceCatalogService(db, f.Database.Actor(UserRole.Manager), f.Database.Clock)
-            .CreateAsync(new() { Code = "DV_DASH_TYPE", Name = "Dịch vụ tổng quan", BasicPrice = 100m })).Succeeded);
+            .CreateAsync(new() { Name = "Dịch vụ tổng quan", BasicPrice = 100m })).Succeeded);
         Assert.True((await new ServiceCatalogService(db, f.Database.Actor(UserRole.Manager), f.Database.Clock)
             .UpdateSettingsAsync(new() { MinimumPrepaymentRatio = .5m })).Succeeded);
         var orders = new ServiceOrderService(db, new PeriodLockChecker(db), f.Database.Actor(UserRole.SalesStaff), f.Database.Clock);
         Assert.True((await orders.CreateAsync(new CreateServiceOrderRequest
         {
             VoucherCode = "DV_DASH_REAL", InitialPaymentCode = "TD_DASH_REAL", CustomerName = "Khách thử",
-            CustomerPhone = "0901234567", Lines = [new() { ServiceTypeId = "DV_DASH_TYPE", Quantity = 1,
+            CustomerPhone = "0901234567", Lines = [new() { ServiceTypeId = "DV001", Quantity = 1,
                 PrepaidAmount = 50m, DeliveryDate = f.Database.Clock.Today }]
         })).Succeeded);
         using var manager = await Browser(f, "QL_TEST");

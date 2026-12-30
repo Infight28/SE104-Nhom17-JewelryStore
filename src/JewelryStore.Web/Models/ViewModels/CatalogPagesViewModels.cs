@@ -11,7 +11,6 @@ public sealed record CatalogPageViewModel(string Kind, string Title, string Quer
 // Only fields explicitly used by the catalog service are accepted. No stock, actor or price-derived fields.
 public sealed class CatalogPageInput
 {
-    public string? Code { get; set; }
     public string? Name { get; set; }
     public string? ReferenceId { get; set; }
     public string? Amount { get; set; }
@@ -39,6 +38,7 @@ public sealed record StockLookupPageViewModel(string Query, string? ProductTypeI
     public IReadOnlyList<UnitDto> Units { get; init; } = [];
     public string UnitId { get; init; } = "";
     public string Status { get; init; } = "all";
+    public bool HideCost { get; init; }
     public string PurchasePrice { get; init; } = "";
     public string ProfitPercent { get; init; } = "";
     public string Quantity { get; init; } = "";

@@ -747,6 +747,9 @@ namespace JewelryStore.Web.Data.Migrations
                     b.Property<string>("GhiChu")
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("LyDoTuChoi")
+                        .HasColumnType("nvarchar(255)");
+
                     b.Property<string>("MaNV_KiemKe")
                         .IsRequired()
                         .HasColumnType("varchar(20)");
@@ -780,9 +783,9 @@ namespace JewelryStore.Web.Data.Migrations
 
                             t.HasCheckConstraint("CK_PHIEUKIEMKE_SoPhieuKK", "LEN(REPLACE(REPLACE(REPLACE([SoPhieuKK], CHAR(9), ''), CHAR(10), ''), CHAR(13), '')) > 0");
 
-                            t.HasCheckConstraint("CK_PHIEUKIEMKE_ThongTinXacNhan", "(\r\n    [TrangThaiXacNhan] = N'Chờ xác nhận'\r\n    AND [MaNV_XacNhan] IS NULL\r\n    AND [NgayXacNhan] IS NULL\r\n)\r\nOR\r\n(\r\n    [TrangThaiXacNhan] = N'Đã xác nhận'\r\n    AND [MaNV_XacNhan] IS NOT NULL\r\n    AND [NgayXacNhan] IS NOT NULL\r\n)");
+                            t.HasCheckConstraint("CK_PHIEUKIEMKE_ThongTinXacNhan", "(\r\n    [TrangThaiXacNhan] = N'Chờ xác nhận'\r\n    AND [MaNV_XacNhan] IS NULL\r\n    AND [NgayXacNhan] IS NULL\r\n    AND [LyDoTuChoi] IS NULL\r\n)\r\nOR\r\n(\r\n    [TrangThaiXacNhan] = N'Đã xác nhận'\r\n    AND [MaNV_XacNhan] IS NOT NULL\r\n    AND [NgayXacNhan] IS NOT NULL\r\n    AND [LyDoTuChoi] IS NULL\r\n)\r\nOR\r\n(\r\n    [TrangThaiXacNhan] = N'Từ chối'\r\n    AND [MaNV_XacNhan] IS NOT NULL\r\n    AND [NgayXacNhan] IS NOT NULL\r\n    AND [LyDoTuChoi] IS NOT NULL\r\n    AND LEN(REPLACE(REPLACE(REPLACE(\r\n        [LyDoTuChoi], CHAR(9), ''),\r\n        CHAR(10), ''), CHAR(13), '')) > 0\r\n)");
 
-                            t.HasCheckConstraint("CK_PHIEUKIEMKE_TrangThaiXacNhan", "[TrangThaiXacNhan] IN (N'Chờ xác nhận', N'Đã xác nhận')");
+                            t.HasCheckConstraint("CK_PHIEUKIEMKE_TrangThaiXacNhan", "[TrangThaiXacNhan] IN (N'Chờ xác nhận', N'Đã xác nhận', N'Từ chối')");
                         });
                 });
 
@@ -836,6 +839,25 @@ namespace JewelryStore.Web.Data.Migrations
                             t.HasCheckConstraint("CK_PHIEUMUAHANG_ThongTinXuLy", "(\r\n    [TrangThaiXuLy] = N'Chờ duyệt'\r\n    AND [MaNV_XuLy] IS NULL\r\n    AND [NgayXuLy] IS NULL\r\n    AND [LyDoXuLy] IS NULL\r\n)\r\nOR\r\n(\r\n    [TrangThaiXuLy] = N'Đã duyệt'\r\n    AND [MaNV_XuLy] IS NOT NULL\r\n    AND [NgayXuLy] IS NOT NULL\r\n    AND [LyDoXuLy] IS NULL\r\n)\r\nOR\r\n(\r\n    [TrangThaiXuLy] = N'Từ chối'\r\n    AND [MaNV_XuLy] IS NOT NULL\r\n    AND [NgayXuLy] IS NOT NULL\r\n    AND [LyDoXuLy] IS NOT NULL\r\n    AND LEN(REPLACE(REPLACE(REPLACE(\r\n        [LyDoXuLy], CHAR(9), ''),\r\n        CHAR(10), ''), CHAR(13), '')) > 0\r\n)");
 
                             t.HasCheckConstraint("CK_PHIEUMUAHANG_TrangThaiXuLy", "[TrangThaiXuLy] IN (N'Chờ duyệt', N'Đã duyệt', N'Từ chối')");
+                        });
+                });
+
+            modelBuilder.Entity("JewelryStore.Web.Models.Entities.QuyenNguoiDung", b =>
+                {
+                    b.Property<string>("MaNV")
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("MaQuyen")
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<bool>("DuocCap")
+                        .HasColumnType("bit");
+
+                    b.HasKey("MaNV", "MaQuyen");
+
+                    b.ToTable("QUYENNGUOIDUNG", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_QUYENNGUOIDUNG_MaQuyen", "[MaQuyen] IN ('LapPhieuBan', 'LapPhieuDichVu', 'LapPhieuMua', 'LapPhieuKiemKe', 'XemGiaMua', 'QuanLyDanhMuc', 'XemBaoCaoTon', 'XemBaoCaoDoanhThu')");
                         });
                 });
 
@@ -1174,6 +1196,15 @@ namespace JewelryStore.Web.Data.Migrations
                     b.Navigation("NhaCungCap");
                 });
 
+            modelBuilder.Entity("JewelryStore.Web.Models.Entities.QuyenNguoiDung", b =>
+                {
+                    b.HasOne("JewelryStore.Web.Models.Entities.NguoiDung", null)
+                        .WithMany("Quyens")
+                        .HasForeignKey("MaNV")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("JewelryStore.Web.Models.Entities.SanPham", b =>
                 {
                     b.HasOne("JewelryStore.Web.Models.Entities.LoaiSanPham", "LoaiSanPham")
@@ -1224,6 +1255,11 @@ namespace JewelryStore.Web.Data.Migrations
             modelBuilder.Entity("JewelryStore.Web.Models.Entities.LoaiSanPham", b =>
                 {
                     b.Navigation("SanPhams");
+                });
+
+            modelBuilder.Entity("JewelryStore.Web.Models.Entities.NguoiDung", b =>
+                {
+                    b.Navigation("Quyens");
                 });
 
             modelBuilder.Entity("JewelryStore.Web.Models.Entities.PhieuBanHang", b =>

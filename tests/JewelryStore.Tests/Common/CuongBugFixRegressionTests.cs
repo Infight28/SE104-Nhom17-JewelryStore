@@ -282,6 +282,17 @@ public sealed class CuongBugFixRegressionTests
                 .CreateAsync(new CreateProductTypeRequest { Name = "Loại trùng tên", UnitId = "DVT_TEST", ProfitRate = 0.10m }));
         Assert.Single(dupTypeResults, r => r.Succeeded);
         Assert.Equal(3, dupTypeResults.Count(r => r.ErrorCode == ServiceErrorCode.Conflict));
+
+        // 7. Concurrent duplicate-name Product and Supplier creates -> exactly 1 succeeds, others Conflict
+        var dupProductResults = await RunInParallel(4, _ => fixture.Products().CreateAsync(
+            new CreateProductRequest { Name = "SP trùng tên", ProductTypeId = "LSP_TEST", PurchasePrice = 100m }));
+        Assert.Single(dupProductResults, r => r.Succeeded);
+        Assert.Equal(3, dupProductResults.Count(r => r.ErrorCode == ServiceErrorCode.Conflict));
+        var dupSupplierResults = await RunInParallel(4, _ =>
+            new SupplierService(fixture.OpenContext(), fixture.Actor(UserRole.Manager), fixture.Clock)
+                .CreateAsync(new CreateSupplierRequest { Name = "NCC trùng tên" }));
+        Assert.Single(dupSupplierResults, r => r.Succeeded);
+        Assert.Equal(3, dupSupplierResults.Count(r => r.ErrorCode == ServiceErrorCode.Conflict));
     }
 
     [SqlServerFact]

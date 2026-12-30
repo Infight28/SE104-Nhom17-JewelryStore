@@ -18,8 +18,10 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
     [HttpPost]
     public async Task<IActionResult> Create(CreateEmployeeViewModel model, CancellationToken ct)
     {
+        NormalizeRights(model);
         var request = new CreateEmployeeAccountRequest(
-            model.EmployeeId, model.FullName, model.Username, model.Role, model.Password);
+            model.EmployeeId, model.FullName, model.Username, model.Role, model.Password,
+            model.Rights, model.CanRevertService);
         AddErrors(EmployeeAccountRules.Validate(request));
         if (!ModelState.IsValid) return View(model);
 
@@ -40,6 +42,7 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
         {
             EmployeeId = account.EmployeeId, FullName = account.FullName, Username = account.Username,
             Role = account.Role, Status = account.Status, Version = account.Version,
+            Rights = [.. account.Rights],
             CanRevertService = account.CanRevertService
                 && EmployeeAccountRules.CanHoldRevertRight(account.Role, account.Status)
         });
@@ -50,27 +53,36 @@ public sealed class AccountAdminController(IAccountAdminService accounts) : Cont
     {
         if (string.IsNullOrWhiteSpace(id)) return NotFound();
         model.EmployeeId = id;
-        if (ModelState.TryGetValue(nameof(model.CanRevertService), out var revertEntry) && revertEntry.Errors.Count > 0)
-        {
-            ModelState.Remove(nameof(model.CanRevertService));
-            model.CanRevertService = false;
-            ModelState.AddModelError(nameof(model.CanRevertService), "Giá trị quyền chuyển ngược không hợp lệ.");
-        }
+        NormalizeRights(model);
         var request = new EditEmployeeAccountRequest(
             model.FullName, model.Username, model.Role, model.Status, model.Version, model.NewPassword,
-            model.CanRevertService);
+            model.CanRevertService, model.Rights);
         AddErrors(EmployeeAccountRules.Validate(request));
         if (!ModelState.IsValid)
         {
             // Preserve Forbidden/NotFound for protected/missing targets even with an invalid form.
             var target = await accounts.GetForEditAsync(CurrentActor(), id, ct);
-            return target.Succeeded ? View(model) : Failure(target, model);
+            if (!target.Succeeded) return Failure(target, model);
+            model.Rights ??= [.. target.Account!.Rights];
+            return View(model);
         }
 
         var result = await accounts.EditAsync(CurrentActor(), id, request, ct);
         if (!result.Succeeded) return Failure(result, model);
         TempData["Success"] = "Đã lưu thông tin tài khoản nhân viên.";
         return RedirectToAction("Users", "Account");
+    }
+
+    private void NormalizeRights(EmployeeAccountFields model)
+    {
+        // Form không có khung quyền: để null, dịch vụ dùng quyền mặc định hoặc giữ quyền hiện có.
+        model.Rights = model.RightsSubmitted ? model.Rights ?? [] : null;
+        if (ModelState.TryGetValue(nameof(model.CanRevertService), out var entry) && entry.Errors.Count > 0)
+        {
+            ModelState.Remove(nameof(model.CanRevertService));
+            model.CanRevertService = false;
+            ModelState.AddModelError(nameof(model.CanRevertService), "Giá trị quyền chuyển ngược không hợp lệ.");
+        }
     }
 
     private AccountAdminActor CurrentActor() => new(

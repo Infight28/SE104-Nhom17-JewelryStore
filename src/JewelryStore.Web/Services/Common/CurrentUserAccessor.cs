@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.Enums;
+using JewelryStore.Web.Services.Auth;
 
 namespace JewelryStore.Web.Services.Common;
 
@@ -23,7 +24,8 @@ public sealed class HttpContextCurrentUserAccessor(IHttpContextAccessor accessor
         {
             var id = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
             var name = principal.FindFirstValue(ClaimTypes.Name) ?? id;
-            return ActorContext.ForRole(id, name, ParseRole(principal.FindFirstValue(ClaimTypes.Role)));
+            return ActorContext.ForRole(id, name, ParseRole(principal.FindFirstValue(ClaimTypes.Role)),
+                principal.FindAll(AuthConstants.RightClaim).Select(x => x.Value));
         }
 
         return new ActorContext();

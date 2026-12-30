@@ -11,7 +11,7 @@
 <div class="page-header">
     <div><h1>@title</h1><p class="page-subtitle">Tra cứu theo số phiếu, tên hoặc số điện thoại khách hàng.</p></div>
     <div class="header-actions-group">
-        @if (User.IsInRole("NhanVienBanHang"))
+        @if (User.HasRight(StoreRights.Service))
         { <a class="btn btn-primary" asp-action="Create">+ Lập phiếu dịch vụ</a> }
         @if (Model.IsStatusBoard)
         { <a class="btn btn-outline" asp-action="Index">Danh sách phiếu dịch vụ</a> }

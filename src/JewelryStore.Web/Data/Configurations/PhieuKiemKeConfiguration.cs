@@ -18,7 +18,7 @@ public class PhieuKiemKeConfiguration
 
             table.HasCheckConstraint(
                 "CK_PHIEUKIEMKE_TrangThaiXacNhan",
-                "[TrangThaiXacNhan] IN (N'Chờ xác nhận', N'Đã xác nhận')");
+                "[TrangThaiXacNhan] IN (N'Chờ xác nhận', N'Đã xác nhận', N'Từ chối')");
 
             table.HasCheckConstraint(
                 "CK_PHIEUKIEMKE_NgayXacNhan",
@@ -36,12 +36,24 @@ public class PhieuKiemKeConfiguration
                     [TrangThaiXacNhan] = N'Chờ xác nhận'
                     AND [MaNV_XacNhan] IS NULL
                     AND [NgayXacNhan] IS NULL
+                    AND [LyDoTuChoi] IS NULL
                 )
                 OR
                 (
                     [TrangThaiXacNhan] = N'Đã xác nhận'
                     AND [MaNV_XacNhan] IS NOT NULL
                     AND [NgayXacNhan] IS NOT NULL
+                    AND [LyDoTuChoi] IS NULL
+                )
+                OR
+                (
+                    [TrangThaiXacNhan] = N'Từ chối'
+                    AND [MaNV_XacNhan] IS NOT NULL
+                    AND [NgayXacNhan] IS NOT NULL
+                    AND [LyDoTuChoi] IS NOT NULL
+                    AND LEN(REPLACE(REPLACE(REPLACE(
+                        [LyDoTuChoi], CHAR(9), ''),
+                        CHAR(10), ''), CHAR(13), '')) > 0
                 )
                 """);
         });
@@ -74,6 +86,10 @@ public class PhieuKiemKeConfiguration
             .HasColumnType("datetime2(0)")
             .IsRequired(false);
 
+        builder.Property(x => x.LyDoTuChoi)
+            .HasColumnType("nvarchar(255)")
+            .IsRequired(false);
+
         builder.Property(x => x.GhiChu)
             .HasColumnType("nvarchar(255)")
             .IsRequired(false);
@@ -84,7 +100,7 @@ public class PhieuKiemKeConfiguration
             .HasForeignKey(x => x.MaNV_KiemKe)
             .OnDelete(DeleteBehavior.NoAction);
 
-        // Người xác nhận kiểm kê
+        // Quản lý xác nhận hoặc từ chối phiếu kiểm kê
         builder.HasOne(x => x.NguoiXacNhan)
             .WithMany()
             .HasForeignKey(x => x.MaNV_XacNhan)

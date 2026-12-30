@@ -10,7 +10,7 @@
 - Cài .NET SDK 10, SQL Server 2022 (Developer hoặc Express), SSMS và Git. Có thể dùng VS Code để mở project.
 - SQL Server Database Engine phải đang chạy. Tài khoản kết nối cần quyền tạo database DEV hoặc quyền cập nhật schema trên database DEV đã được cấp.
 - Mỗi thành viên dùng database riêng trên máy mình. Không chạy script demo hoặc kiểm thử trên database thật hoặc database đang dùng chung.
-- Lấy source code có chứa Entities, `ApplicationDbContext`, các Configuration và cả hai migration `InitialCreate`, `SeedInitialSettings`. Sau khi PR được merge, sử dụng `develop`; trước khi merge, sử dụng branch tích hợp đã được nhóm thống nhất. Không tự tạo lại migration.
+- Lấy source code có chứa Entities, `ApplicationDbContext`, các Configuration và đủ ba migration `InitialCreate`, `SeedInitialSettings`, `AddStocktakeRejection`. Sau khi PR được merge, sử dụng `develop`; trước khi merge, sử dụng branch tích hợp đã được nhóm thống nhất. Không tự tạo lại migration.
 
 Nếu chưa có repository trên máy, clone một lần:
 
@@ -89,6 +89,7 @@ EF Core sẽ tạo database nếu chưa tồn tại và áp dụng các migratio
 
 - `20261221035304_InitialCreate`: tạo 21 bảng nghiệp vụ.
 - `20261221040337_SeedInitialSettings`: khởi tạo `THAMSO` với `MaThamSo = 1`, `TiLeTraTruoc = 0.5000` nếu chưa có bản ghi.
+- `20261229154700_AddStocktakeRejection`: thêm lý do và trạng thái từ chối cho phiếu kiểm kê, giữ nguyên dữ liệu cũ.
 
 Không chạy `migrations add InitialCreate` lần nữa, không chạy SQL Preview để tạo bảng thủ công, không xóa database đang có dữ liệu khi gặp lỗi. Nếu máy đã có database cùng tên nhưng schema khác, trao đổi với người phụ trách Database trước khi cập nhật.
 

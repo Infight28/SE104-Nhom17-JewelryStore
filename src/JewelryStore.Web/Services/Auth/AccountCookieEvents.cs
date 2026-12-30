@@ -12,7 +12,7 @@ public sealed class AccountCookieEvents(ApplicationDbContext db) : CookieAuthent
     {
         var principal = context.Principal;
         var id = principal?.FindFirstValue(ClaimTypes.NameIdentifier);
-        var user = string.IsNullOrWhiteSpace(id) ? null : await db.NguoiDungs.AsNoTracking()
+        var user = string.IsNullOrWhiteSpace(id) ? null : await db.NguoiDungs.AsNoTracking().Include(x => x.Quyens)
             .SingleOrDefaultAsync(x => x.MaNV == id, context.HttpContext.RequestAborted);
         if (!AccountAuthenticationService.IsActive(user)
             || user!.VaiTro != principal?.FindFirstValue(ClaimTypes.Role)
@@ -24,12 +24,11 @@ public sealed class AccountCookieEvents(ApplicationDbContext db) : CookieAuthent
             return;
         }
 
+        // Quyền luôn đọc lại từ Database ở mỗi yêu cầu, không tin quyền có sẵn trong cookie.
+        context.ReplacePrincipal(AccountAuthenticationService.CreatePrincipal(user, StoreRights.EffectiveFor(user)));
         if (user.TenNV != principal!.FindFirstValue(ClaimTypes.Name)
             || user.TenDangNhap != principal.FindFirstValue(AuthConstants.UsernameClaim))
-        {
-            context.ReplacePrincipal(AccountAuthenticationService.CreatePrincipal(user));
             context.ShouldRenew = true;
-        }
     }
 
     public override Task RedirectToLogin(RedirectContext<CookieAuthenticationOptions> context)

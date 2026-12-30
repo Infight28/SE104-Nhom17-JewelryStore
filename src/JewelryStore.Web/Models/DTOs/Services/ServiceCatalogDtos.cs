@@ -13,7 +13,6 @@ public sealed class ServiceTypeFilterRequest
 
 public sealed class CreateServiceTypeRequest
 {
-    public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     [JsonRequired] public decimal BasicPrice { get; set; }
 }

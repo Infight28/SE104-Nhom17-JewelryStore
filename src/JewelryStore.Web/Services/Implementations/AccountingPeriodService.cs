@@ -94,7 +94,7 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
             .Where(x => x.TrangThaiXacNhan == "Chờ xác nhận" && x.NgayKiemKe >= openFrom && x.NgayKiemKe < start.AddMonths(1))
             .OrderBy(x => x.NgayKiemKe).Select(x => x.SoPhieuKK).FirstOrDefaultAsync(cancellationToken);
         if (pendingStocktake is not null)
-            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu kiểm kê {pendingStocktake} còn chờ xác nhận; hãy xác nhận trước khi chốt vì sau khi chốt sẽ không xác nhận được.");
+            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu kiểm kê {pendingStocktake} còn chờ xác nhận; hãy xác nhận hoặc từ chối trước khi chốt vì sau khi chốt sẽ không xử lý được.");
         var pendingPurchase = await db.PhieuMuaHangs.AsNoTracking()
             .Where(x => x.TrangThaiXuLy == "Chờ duyệt" && x.NgayLap >= openFrom && x.NgayLap < start.AddMonths(1))
             .OrderBy(x => x.NgayLap).Select(x => x.SoPhieuMua).FirstOrDefaultAsync(cancellationToken);
@@ -161,7 +161,7 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
         var actor = currentUser.GetCurrentUser();
         var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
         if (!access.Succeeded) return access;
-        return actor.EffectiveCanViewReports ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý có quyền xem hoặc chốt/khóa kỳ kế toán.");
+        return actor.EffectiveCanManagePeriods ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý có quyền xem hoặc chốt/khóa kỳ kế toán.");
     }
 
     private static bool TryMonth(int year, int month, out DateTime start)

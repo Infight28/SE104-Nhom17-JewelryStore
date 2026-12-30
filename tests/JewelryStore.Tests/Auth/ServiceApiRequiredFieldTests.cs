@@ -29,7 +29,7 @@ public sealed class ServiceApiRequiredFieldTests
         foreach (var (client, method, path, body) in new[]
         {
             (manager, HttpMethod.Put, settings, "{}"),
-            (manager, HttpMethod.Post, type, """{"code":"DV_NEW","name":"Mới"}"""),
+            (manager, HttpMethod.Post, type, """{"name":"Mới"}"""),
             (manager, HttpMethod.Put, type + "/DV_API", """{"name":"Đổi tên","isActive":false}"""),
             (manager, HttpMethod.Put, type + "/DV_API", """{"name":"Đổi tên","basicPrice":100}"""),
             (warehouse, HttpMethod.Post, stocktakes, """{"voucherCode":"KK_API","lines":[{"productId":"SP_TEST","reason":"Thiếu số đếm"}]}""")

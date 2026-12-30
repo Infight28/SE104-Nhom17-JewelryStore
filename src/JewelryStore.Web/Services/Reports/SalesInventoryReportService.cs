@@ -38,7 +38,7 @@ public sealed class SalesInventoryReportService(ApplicationDbContext db, ICurren
 
     public async Task<ServiceResult<MonthlySalesRevenueReportDto>> GetMonthlySalesRevenueReportAsync(string? yearMonth = null, CancellationToken cancellationToken = default)
     {
-        var access = await CheckAccessAsync(cancellationToken);
+        var access = await CheckManagerAsync(cancellationToken);
         if (!access.Succeeded) return ServiceResult<MonthlySalesRevenueReportDto>.Fail(access.ErrorCode, access.Errors.ToArray());
         if (!TryMonth(yearMonth, out var start, out var end, out var normalized))
             return ServiceResult<MonthlySalesRevenueReportDto>.Validation("Tháng báo cáo phải có dạng yyyy-MM.");
@@ -107,7 +107,16 @@ public sealed class SalesInventoryReportService(ApplicationDbContext db, ICurren
         var actor = currentUser.GetCurrentUser();
         var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
         if (!access.Succeeded) return access;
-        return actor.EffectiveCanViewReports ? ServiceResult.Ok() : ServiceResult.Forbidden("Bạn không có quyền xem báo cáo.");
+        return actor.EffectiveCanViewRevenueReport ? ServiceResult.Ok() : ServiceResult.Forbidden("Bạn không có quyền xem báo cáo.");
+    }
+
+    // Báo cáo mua hàng gồm giá mua của cả cửa hàng, không thuộc quyền xem doanh thu.
+    private async Task<ServiceResult> CheckManagerAsync(CancellationToken cancellationToken)
+    {
+        var access = await CheckAccessAsync(cancellationToken);
+        if (!access.Succeeded) return access;
+        return currentUser.GetCurrentUser().Role == UserRole.Manager
+            ? ServiceResult.Ok() : ServiceResult.Forbidden("Bạn không có quyền xem báo cáo mua hàng.");
     }
 
     private bool TryMonth(string? yearMonth, out DateTime start, out DateTime endExclusive, out string normalized)
