@@ -51,9 +51,9 @@ internal static class ServiceOrderRules
     {
         var access = await BackendRules.ValidateActorAsync(db, actor, ct);
         if (!access.Succeeded) return access;
-        return actor.Role == UserRole.SalesStaff && actor.EffectiveCanCreateSale
+        return actor.EffectiveCanCreateService
             ? ServiceResult.Ok()
-            : ServiceResult.Forbidden("Chỉ Nhân viên bán hàng đang làm việc được thực hiện thao tác này.");
+            : ServiceResult.Forbidden("Bạn không có quyền lập phiếu dịch vụ, thu tiền hoặc giao đồ.");
     }
 
     internal static async Task<ServiceResult<T>> WriteAsync<T>(ApplicationDbContext db,

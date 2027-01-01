@@ -221,7 +221,7 @@ public sealed class EmployeeAccountManagementTests
             AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, url, fields, url));
             var user = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
             Assert.Equal(granted, user.CoQuyenChuyenNguoc);
-            var checkbox = Regex.Match(await manager.GetStringAsync(url), @"<input\b[^>]*type=""checkbox""[^>]*>").Value;
+            var checkbox = Regex.Match(await manager.GetStringAsync(url), @"<input\b[^>]*type=""checkbox""[^>]*name=""CanRevertService""[^>]*>").Value;
             Assert.Contains("name=\"CanRevertService\"", checkbox);
             Assert.Equal(granted, checkbox.Contains("checked=\"checked\""));
             // Same cookie: with the right the request passes the permission check, without it access is denied.
@@ -255,7 +255,7 @@ public sealed class EmployeeAccountManagementTests
 
         // Warehouse edit page renders disabled unchecked checkbox and rejects crafted CanRevertService=true POST.
         const string khoUrl = "/AccountAdmin/Edit/KHO_TEST";
-        var khoCheckbox = Regex.Match(await manager.GetStringAsync(khoUrl), @"<input\b[^>]*type=""checkbox""[^>]*>").Value;
+        var khoCheckbox = Regex.Match(await manager.GetStringAsync(khoUrl), @"<input\b[^>]*type=""checkbox""[^>]*name=""CanRevertService""[^>]*>").Value;
         Assert.Contains("name=\"CanRevertService\"", khoCheckbox);
         Assert.Contains("disabled=\"disabled\"", khoCheckbox);
         Assert.DoesNotContain("checked=\"checked\"", khoCheckbox);

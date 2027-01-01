@@ -18,10 +18,6 @@
             {
                 <div class="form-group"><label>Mã</label><input value="@Model.Id" readonly aria-label="Mã không thể sửa" /></div>
             }
-            else if (Model.Kind == "services")
-            {
-                <div class="form-group"><label asp-for="Input.Code">Mã dịch vụ <span class="req">*</span></label><input asp-for="Input.Code" required maxlength="20" pattern="[A-Za-z0-9_\-]+" /><small class="muted">Chỉ gồm chữ không dấu, số, gạch ngang (-) hoặc gạch dưới (_).</small><span asp-validation-for="Input.Code" class="field-validation-error"></span></div>
-            }
             else
             {
                 <div class="form-group"><label>Mã</label><input value="Hệ thống tự tạo khi lưu" readonly aria-label="Mã tự tạo" /></div>

@@ -169,6 +169,60 @@ public sealed class CatalogIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task ProductDuplicateName_IsRejectedOnCreateAndRename_ButLegacyDuplicatesStayEditable()
+    {
+        await using var fixture = await TestDatabase.CreateAsync();
+        async Task<ServiceResult<ProductDto>> Create(string name) => await fixture.Products().CreateAsync(
+            new CreateProductRequest { Name = name, ProductTypeId = "LSP_TEST", PurchasePrice = 100m });
+        async Task<ServiceResult<ProductDto>> Update(string id, string name, bool active = true) => await fixture.Products().UpdateAsync(id,
+            new UpdateProductRequest { Name = name, ProductTypeId = "LSP_TEST", PurchasePrice = 100m, IsActive = active });
+
+        var first = await Create("Nhẫn trơn");
+        var second = await Create("Nhẫn đính đá");
+        Assert.True(first.Succeeded, first.Message);
+        Assert.True(second.Succeeded, second.Message);
+        var count = await fixture.OpenContext().SanPhams.CountAsync();
+
+        // Kể cả khi sản phẩm cũ đã ngừng kinh doanh.
+        Assert.True((await Update(first.Data!.Id, "Nhẫn trơn", active: false)).Succeeded);
+        var duplicate = await Create("  NHẪN TRƠN ");
+        Assert.Equal(ServiceErrorCode.Conflict, duplicate.ErrorCode);
+        Assert.Contains("Tên sản phẩm đã tồn tại.", duplicate.Errors);
+        Assert.Equal(count, await fixture.OpenContext().SanPhams.CountAsync());
+        Assert.Equal(ServiceErrorCode.Conflict, (await Update(second.Data!.Id, "nhẫn trơn")).ErrorCode);
+        Assert.Equal("Nhẫn đính đá", (await fixture.OpenContext().SanPhams.AsNoTracking().SingleAsync(x => x.MaSP == second.Data.Id)).TenSP);
+        Assert.True((await Update(first.Data.Id, "NHẪN TRƠN")).Succeeded);
+
+        await fixture.OpenContext().SanPhams.Where(x => x.MaSP == second.Data.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.TenSP, "Nhẫn trơn"));
+        Assert.True((await Update(second.Data.Id, "Nhẫn trơn", active: false)).Succeeded);
+    }
+
+    [SqlServerFact]
+    public async Task SupplierDuplicateName_IsRejectedOnCreateAndRename_ButLegacyDuplicatesStayEditable()
+    {
+        await using var fixture = await TestDatabase.CreateAsync();
+        SupplierService Service() => new(fixture.OpenContext(), fixture.Actor(UserRole.Manager), fixture.Clock);
+
+        var first = await Service().CreateAsync(new CreateSupplierRequest { Name = "Công ty Vàng A" });
+        var second = await Service().CreateAsync(new CreateSupplierRequest { Name = "Công ty Vàng B" });
+        Assert.True(first.Succeeded, first.Message);
+        Assert.True(second.Succeeded, second.Message);
+
+        var duplicate = await Service().CreateAsync(new CreateSupplierRequest { Name = " CÔNG TY VÀNG A " });
+        Assert.Equal(ServiceErrorCode.Conflict, duplicate.ErrorCode);
+        Assert.Contains("Tên nhà cung cấp đã tồn tại.", duplicate.Errors);
+        var renamed = await Service().UpdateAsync(second.Data!.Id, new UpdateSupplierRequest { Name = "công ty vàng a", Address = "Không lưu", IsActive = true });
+        Assert.Equal(ServiceErrorCode.Conflict, renamed.ErrorCode);
+        Assert.Null((await fixture.OpenContext().NhaCungCaps.AsNoTracking().SingleAsync(x => x.MaNCC == second.Data.Id)).DiaChi);
+        Assert.True((await Service().UpdateAsync(first.Data!.Id, new UpdateSupplierRequest { Name = "CÔNG TY VÀNG A", IsActive = true })).Succeeded);
+
+        await fixture.OpenContext().NhaCungCaps.Where(x => x.MaNCC == second.Data.Id)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.TenNCC, "Công ty Vàng A"));
+        Assert.True((await Service().UpdateAsync(second.Data.Id, new UpdateSupplierRequest { Name = "Công ty Vàng A", IsActive = false })).Succeeded);
+    }
+
+    [SqlServerFact]
     public async Task Bug07_PendingAndRejectedPurchases_DoNotLockProductPurchasePrice_ApprovedDoes()
     {
         await using var fixture = await TestDatabase.CreateAsync();

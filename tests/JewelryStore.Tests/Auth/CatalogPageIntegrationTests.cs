@@ -155,8 +155,8 @@ public sealed class CatalogPageIntegrationTests
         await Create("suppliers", new() { ["Input.Name"] = "NCC UI test", ["Input.Address"] = "Địa chỉ kiểm thử", ["Input.Phone"] = "0901234567" });
         var supplier = await factory.Database.OpenContext().NhaCungCaps.AsNoTracking().SingleAsync(x => x.TenNCC == "NCC UI test");
         Assert.Equal("0901234567", supplier.SoDienThoai);
-        await Create("services", new() { ["Input.Code"] = "DV_UI_TEST", ["Input.Name"] = "Dịch vụ UI test", ["Input.Amount"] = "1000.25" });
-        Assert.Equal(1000.25m, await factory.Database.OpenContext().DichVus.Where(x => x.MaDichVu == "DV_UI_TEST").Select(x => x.DonGiaCoBan).SingleAsync());
+        await Create("services", new() { ["Input.Name"] = "Dịch vụ UI test", ["Input.Amount"] = "1000.25" });
+        Assert.Equal(1000.25m, await factory.Database.OpenContext().DichVus.Where(x => x.MaDichVu == "DV001" && x.TenDichVu == "Dịch vụ UI test").Select(x => x.DonGiaCoBan).SingleAsync());
     }
 
     [SqlServerFact]

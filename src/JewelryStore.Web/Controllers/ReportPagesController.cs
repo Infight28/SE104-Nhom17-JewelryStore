@@ -12,7 +12,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace JewelryStore.Web.Controllers;
 
-[Authorize(Roles = AuthConstants.Manager)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("reports")]
 public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserAccessor currentUser,
@@ -22,6 +21,7 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
     private string CurrentMonth => clock.Today.ToString("yyyy-MM", Invariant);
 
+    [RequireRight(StoreRights.RevenueReport)]
     [HttpGet("revenue")]
     public async Task<IActionResult> Revenue([FromQuery] string? yearMonth, CancellationToken ct)
     {
@@ -47,6 +47,7 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         return View(new RevenuePage(month, null));
     }
 
+    [Authorize(Roles = AuthConstants.Manager)]
     [HttpGet("period")]
     public async Task<IActionResult> Period([FromQuery] string? yearMonth, CancellationToken ct)
     {
@@ -62,6 +63,7 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         return View(new PeriodPage(month, result.Data, first > clock.Today, first.AddMonths(1) > clock.Today));
     }
 
+    [Authorize(Roles = AuthConstants.Manager)]
     [HttpPost("period")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ChangePeriod([FromForm] string? yearMonth, [FromForm] string? targetStatus,
@@ -90,6 +92,7 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         return RedirectToAction(nameof(Period), new { yearMonth = month });
     }
 
+    [Authorize(Roles = AuthConstants.Manager)]
     [HttpGet("/settings")]
     public async Task<IActionResult> Settings(CancellationToken ct)
     {
@@ -100,6 +103,7 @@ public sealed class ReportPagesController(ApplicationDbContext db, ICurrentUserA
         return View(new ServiceRulePage((result.Data.MinimumPrepaymentRatio * 100m).ToString("0.##", Invariant), null, true));
     }
 
+    [Authorize(Roles = AuthConstants.Manager)]
     [HttpPost("/settings")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> SaveSettings([FromForm] string? percent, [FromForm] string? note, CancellationToken ct)

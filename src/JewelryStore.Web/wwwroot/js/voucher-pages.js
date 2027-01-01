@@ -5,6 +5,7 @@
     const purchase = form.dataset.purchase === 'true';
     const body = document.getElementById('voucher-lines');
     const template = document.getElementById('voucher-line-template');
+    const addButton = document.getElementById('add-voucher-line');
     const totalText = document.getElementById('voucher-total');
     const received = document.getElementById('received-amount');
     const change = document.getElementById('voucher-change');
@@ -60,6 +61,7 @@
             });
             row.querySelector('[data-remove-line]').disabled = list.length === 1;
         });
+        window.syncProductChoices(body, template, addButton);
     }
     function update() {
         const problems = new Set();
@@ -114,7 +116,7 @@
         }
         message.textContent = [...problems].join(' ');
     }
-    document.getElementById('add-voucher-line').addEventListener('click', () => {
+    addButton.addEventListener('click', () => {
         body.append(template.content.cloneNode(true)); reindex(); update();
     });
     body.addEventListener('click', event => {
@@ -122,7 +124,10 @@
         if (button && rows().length > 1) { button.closest('[data-voucher-line]').remove(); reindex(); update(); }
     });
     form.addEventListener('input', update);
-    form.addEventListener('change', update);
+    form.addEventListener('change', event => {
+        if (event.target.matches('[data-field="ProductId"]')) window.syncProductChoices(body, template, addButton);
+        update();
+    });
     document.getElementById('fill-total')?.addEventListener('click', () => {
         if (validTotal !== null) { received.value = exactAmount(validTotal); update(); }
     });

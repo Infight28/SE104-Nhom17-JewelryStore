@@ -10,7 +10,7 @@ Tích hợp phần Đức Bảo từ `feature/backend-services-ducbao` vào `dev
 - Tổng trả trước dương tạo đúng một phiếu thu cùng giao dịch; tổng bằng 0 hợp lệ không tạo phiếu thu 0 đồng. Thu thêm không sửa `TraTruoc` ban đầu, không vượt số dư và không ghi nhận lặp. BM10 dùng trả trước/còn lại ban đầu; số dư thực tế là tổng phiếu trừ tổng thực thu.
 - Giao từng dòng quyết định trạng thái toàn phiếu. Chuyển ngược cần `CoQuyenChuyenNguoc = 1` và lý do; quản lý không tự có quyền này. Thay trạng thái và thêm lịch sử trong cùng giao dịch; đã giao không đồng nghĩa đã thu đủ.
 - Thu tiền/giao trả cho phiếu cũ được ghi theo kỳ hiện tại đang mở, giữ nguyên giá, trả trước và số liệu tài chính kỳ cũ. Không nhận ngày thao tác hồi tố. Đây là sự kiện mới, không mở lại chứng từ tài chính đã chốt.
-- Kiểm kê lưu tồn hệ thống tại thời điểm lập, tồn thực tế đúng đơn vị và lý do khi có chênh lệch. Quản lý khác người kiểm kê xác nhận đúng một lần; không có trạng thái từ chối. Lập/xác nhận không cập nhật tồn kho.
+- Kiểm kê lưu tồn hệ thống tại thời điểm lập, tồn thực tế đúng đơn vị và lý do khi có chênh lệch. Phiếu mới phải có đủ sản phẩm còn tồn; người lập sửa được khi phiếu còn chờ và kỳ còn mở, giữ nguyên ngày và tồn hệ thống đã ghi. Quản lý khác người kiểm kê xác nhận hoặc từ chối (kèm lý do) đúng một lần. Lập/sửa/xác nhận/từ chối không cập nhật tồn kho.
 - Chốt kỳ lưu tồn kho và doanh thu bán/dịch vụ cùng giao dịch. Dịch vụ tính theo ngày và số lần thực thu. Báo cáo kỳ đã chốt/khóa đọc số liệu đã lưu. Không chốt kỳ tương lai, không chốt lùi trước kỳ đã chốt sau đó, không bỏ qua tháng trước còn giao dịch chưa chốt, không chốt khi còn phiếu kiểm kê chờ xác nhận hoặc phiếu mua chờ duyệt; kỳ đã chốt chỉ chuyển sang đã khóa. Chưa có nghiệp vụ mở lại kỳ trong hợp đồng V6.
 - Thay đơn giá dịch vụ/tỷ lệ trả trước ghi nhật ký giá trị cũ/mới; không sửa phiếu lịch sử. Không đổi schema, nhập tồn thủ công hoặc thêm bảng nghiệp vụ riêng.
 
@@ -26,7 +26,7 @@ Mọi route dưới `/api/v1`. Phản hồi thống nhất `{ succeeded, message
 | Mã phiếu | `GET service-orders/new-code`; `GET service-payments/new-code` |
 | Giao/chuyển ngược | `POST service-orders/{id}/lines/{lineId}/deliver` hoặc `/revert` |
 | Thu tiền | `GET/POST service-orders/{id}/payments` |
-| Kiểm kê | `GET/POST stocktakes`; `GET stocktakes/new-code`; `GET stocktakes/{id}`; `POST stocktakes/{id}/confirm` |
+| Kiểm kê | `GET/POST stocktakes`; `GET stocktakes/new-code`; `GET stocktakes/{id}`; `PUT stocktakes/{id}`; `POST stocktakes/{id}/confirm`; `POST stocktakes/{id}/reject` |
 | Kỳ kế toán | `GET accounting-periods/{year}/{month}`; `POST .../status` với `targetStatus` = `Đã chốt` hoặc `Đã khóa` |
 | Doanh thu dịch vụ | `GET reports/service-revenue?yearMonth=2026-12` (bỏ tháng để dùng tháng hiện tại) |
 

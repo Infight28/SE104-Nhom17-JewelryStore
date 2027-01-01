@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Security.Claims;
+using JewelryStore.Web.Controllers.Common;
 using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
@@ -29,7 +30,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
     private static readonly CultureInfo Vn = CultureInfo.GetCultureInfo("vi-VN");
     private string ActorId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     private static bool Known(string kind) => kind is "purchases" or "sales";
-    private bool MayCreate(string kind) => User.IsInRole(kind == "purchases" ? AuthConstants.Warehouse : AuthConstants.Sales);
+    private bool MayCreate(string kind) => User.HasRight(kind == "purchases" ? StoreRights.Purchase : StoreRights.Sale);
     private static string Iso(DateOnly date) => date.ToString("yyyy-MM-dd", Invariant);
     private static string QtyInput(decimal value) => value.ToString("0.###", Vn);
     private static string PriceInput(decimal value) => value.ToString("0.##", Invariant);
@@ -44,11 +45,13 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         var state = (status ?? "").Trim();
         var fromText = (from ?? "").Trim();
         var toText = (to ?? "").Trim();
-        var minText = (minimumTotal ?? "").Trim();
+        var hideCost = kind == "purchases" && User.HidesCost();
+        // Lọc theo tổng tiền cũng làm lộ giá mua nên bỏ qua với nhân viên bán hàng.
+        var minText = hideCost ? "" : (minimumTotal ?? "").Trim();
         var supplierCode = (supplierId ?? "").Trim();
         var payment = (paymentMethod ?? "").Trim();
         var page = new VoucherIndexPage(kind, keyword, state, fromText, toText, minText, MayCreate(kind), [], [])
-        { SupplierId = supplierCode, PaymentMethod = payment };
+        { SupplierId = supplierCode, PaymentMethod = payment, HideCost = hideCost };
         if (kind == "purchases" && supplierCode.Length > 20) ModelState.AddModelError("", "Mã nhà cung cấp tối đa 20 ký tự.");
         if (kind == "sales" && payment is not ("" or "Cash" or "BankTransfer")) ModelState.AddModelError("", "Phương thức thanh toán không hợp lệ.");
         var fromDate = ParseDate(fromText, "Từ ngày");
@@ -103,11 +106,12 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
                     .SingleOrDefaultAsync(ct);
             }
             return View(new VoucherDetailPage(kind, p, null, catalog, supplier.Data,
-                open && User.IsInRole(AuthConstants.Warehouse) && SameActor(p.CreatedBy),
+                open && User.HasRight(StoreRights.Purchase) && SameActor(p.CreatedBy),
                 open && User.IsInRole(AuthConstants.Manager) && !SameActor(p.CreatedBy))
             {
                 ProcessedByName = processedByName,
-                PendingBlockedByClosedPeriod = pending && !open
+                PendingBlockedByClosedPeriod = pending && !open,
+                HideCost = User.HidesCost()
             });
         }
         var sale = await sales.GetByIdAsync(code, ct);
@@ -189,7 +193,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         return View("Editor", await Editor(kind, false, input, ct));
     }
 
-    [Authorize(Roles = AuthConstants.Warehouse)]
+    [RequireRight(StoreRights.Purchase)]
     [HttpGet("{code}/edit")]
     public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string code, CancellationToken ct)
     {
@@ -206,7 +210,7 @@ public sealed class VoucherPagesController(IPurchaseService purchases, ISaleServ
         return View("Editor", await Editor(kind, true, input, ct));
     }
 
-    [Authorize(Roles = AuthConstants.Warehouse)]
+    [RequireRight(StoreRights.Purchase)]
     [HttpPost("{code}/edit")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string code, [Bind(Prefix = "Input")] VoucherInput input, CancellationToken ct)

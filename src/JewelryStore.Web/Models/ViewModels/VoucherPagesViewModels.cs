@@ -33,6 +33,7 @@ public sealed record VoucherIndexPage(string Kind, string Query, string Status, 
 {
     public string SupplierId { get; init; } = "";
     public string PaymentMethod { get; init; } = "";
+    public bool HideCost { get; init; }
     public bool IsPurchase => Kind == "purchases";
 }
 
@@ -44,4 +45,5 @@ public sealed record VoucherDetailPage(string Kind, PurchaseReceiptDto? Purchase
     public string? ProcessedByName { get; init; }
     public string? SaleCreatedByName { get; init; }
     public bool PendingBlockedByClosedPeriod { get; init; }
+    public bool HideCost { get; init; }
 }

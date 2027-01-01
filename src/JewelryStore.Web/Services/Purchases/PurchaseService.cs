@@ -222,7 +222,7 @@ public sealed class PurchaseService : IPurchaseService
         var actorCheck = await BackendRules.ValidateActorAsync(_db, actor, cancellationToken);
         if (!actorCheck.Succeeded)
             return Failure<PurchaseReceiptDto>(actorCheck);
-        if (actor.Role != UserRole.Manager || !actor.EffectiveCanApproveVouchers)
+        if (!actor.EffectiveCanApproveVouchers)
             return ServiceResult<PurchaseReceiptDto>.Forbidden("Chỉ Quản lý đang làm việc được duyệt hoặc từ chối phiếu mua.");
         if (string.Equals(receipt.MaNV_Lap, actor.UserId, StringComparison.OrdinalIgnoreCase))
             return ServiceResult<PurchaseReceiptDto>.Forbidden("Người xử lý phải khác người lập phiếu.");
@@ -290,9 +290,9 @@ public sealed class PurchaseService : IPurchaseService
         var result = await BackendRules.ValidateActorAsync(_db, actor, cancellationToken);
         if (!result.Succeeded)
             return result;
-        return actor.Role == UserRole.WarehouseStaff && actor.EffectiveCanCreatePurchase
+        return actor.EffectiveCanCreatePurchase
             ? ServiceResult.Ok()
-            : ServiceResult.Forbidden("Chỉ Nhân viên kho đang làm việc được lập hoặc sửa phiếu mua.");
+            : ServiceResult.Forbidden("Bạn không có quyền lập hoặc sửa phiếu mua.");
     }
 
     private async Task<bool> IsPeriodClosedAsync(DateTime receiptDate, DateTime processingDate, CancellationToken cancellationToken)

@@ -19,8 +19,12 @@
         : nameParts.Length == 1 ? nameParts[0][..Math.Min(2, nameParts[0].Length)].ToUpperInvariant() : "NV";
     var isAccountHome = currentController == "Account" && currentAction == "Index";
     var isManager = User.IsInRole("QuanLy");
-    var isSales = User.IsInRole("NhanVienBanHang");
-    var isWarehouse = User.IsInRole("NhanVienKho");
+    var canSell = User.HasRight(StoreRights.Sale);
+    var canService = User.HasRight(StoreRights.Service);
+    var canPurchase = User.HasRight(StoreRights.Purchase);
+    var canStocktake = User.HasRight(StoreRights.Stocktake);
+    var canInventoryReport = User.HasRight(StoreRights.InventoryReport);
+    var canRevenueReport = User.HasRight(StoreRights.RevenueReport);
     var isCreate = currentAction == "Create" || currentAction == "Edit";
     var isTransaction = currentController is "VoucherPages" or "ServicePages" or "StocktakePages";
     var query = ViewContext.HttpContext.Request.Query;
@@ -85,21 +89,15 @@ else
                 </div>
                 <nav class="studio-nav grouped-nav" aria-label="Điều hướng chính">
                     <a class="studio-navlink @(isAccountHome ? "is-active" : "")" asp-controller="Account" asp-action="Index" aria-current="@(isAccountHome ? "page" : null)">Tổng quan</a>
-                    @if (isSales || isWarehouse)
+                    @if (canSell || canService || canPurchase || canStocktake)
                     {
                         <details class="nav-dropdown @(isTransaction && isCreate ? "is-active" : "")" data-shell-dropdown>
                             <summary>Lập chứng từ <span class="menu-chevron" aria-hidden="true">▾</span></summary>
                             <div class="nav-popover">
-                                @if (isSales)
-                                {
-                                    <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales">Lập phiếu bán</a>
-                                    <a asp-controller="ServicePages" asp-action="Create">Lập phiếu dịch vụ</a>
-                                }
-                                @if (isWarehouse)
-                                {
-                                    <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases">Lập phiếu mua</a>
-                                    <a asp-controller="StocktakePages" asp-action="Create">Lập phiếu kiểm kê</a>
-                                }
+                                @if (canSell) { <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="sales">Lập phiếu bán</a> }
+                                @if (canService) { <a asp-controller="ServicePages" asp-action="Create">Lập phiếu dịch vụ</a> }
+                                @if (canPurchase) { <a asp-controller="VoucherPages" asp-action="Create" asp-route-kind="purchases">Lập phiếu mua</a> }
+                                @if (canStocktake) { <a asp-controller="StocktakePages" asp-action="Create">Lập phiếu kiểm kê</a> }
                             </div>
                         </details>
                     }
@@ -125,7 +123,7 @@ else
                         </div>
                     </details>
                     <details class="nav-dropdown @(isCatalog ? "is-active" : "")" data-shell-dropdown>
-                        <summary>@(isManager ? "Danh mục" : "Xem danh mục") <span class="menu-chevron" aria-hidden="true">▾</span></summary>
+                        <summary>@(User.HasRight(StoreRights.Catalog) ? "Danh mục" : "Xem danh mục") <span class="menu-chevron" aria-hidden="true">▾</span></summary>
                         <div class="nav-popover">
                             <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="products">Sản phẩm</a>
                             <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="types">Loại sản phẩm</a>
@@ -134,17 +132,14 @@ else
                             <a asp-controller="CatalogPages" asp-action="Index" asp-route-kind="services">Danh mục dịch vụ</a>
                         </div>
                     </details>
-                    @if (isManager || isWarehouse)
+                    @if (canInventoryReport || canRevenueReport)
                     {
                         <details class="nav-dropdown @(isReports ? "is-active" : "")" data-shell-dropdown>
                             <summary>Báo cáo <span class="menu-chevron" aria-hidden="true">▾</span></summary>
                             <div class="nav-popover">
-                                <a asp-controller="InventoryReports" asp-action="Index">Báo cáo tồn kho</a>
-                                @if (isManager)
-                                {
-                                    <a asp-controller="ReportPages" asp-action="Revenue">Báo cáo doanh thu</a>
-                                    <a asp-controller="ReportPages" asp-action="Period">Chốt và khóa kỳ báo cáo</a>
-                                }
+                                @if (canInventoryReport) { <a asp-controller="InventoryReports" asp-action="Index">Báo cáo tồn kho</a> }
+                                @if (canRevenueReport) { <a asp-controller="ReportPages" asp-action="Revenue">Báo cáo doanh thu</a> }
+                                @if (isManager) { <a asp-controller="ReportPages" asp-action="Period">Chốt và khóa kỳ báo cáo</a> }
                             </div>
                         </details>
                     }

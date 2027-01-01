@@ -33,6 +33,9 @@ public static class AuthenticationServiceCollectionExtensions
                 .Build();
             options.DefaultPolicy = policy;
             options.FallbackPolicy = policy;
+            foreach (var right in StoreRights.All)
+                options.AddPolicy(StoreRights.PolicyName(right.Code), new AuthorizationPolicyBuilder(policy)
+                    .RequireClaim(AuthConstants.RightClaim, right.Code).Build());
         });
         services.AddAntiforgery(options =>
         {

@@ -4,6 +4,7 @@ using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Services;
 using JewelryStore.Web.Models.Entities;
+using JewelryStore.Web.Services.Catalog;
 using JewelryStore.Web.Services.Common;
 using JewelryStore.Web.Services.Contracts;
 using Microsoft.Data.SqlClient;
@@ -15,6 +16,7 @@ public sealed class ServiceCatalogService(
     ApplicationDbContext db, ICurrentUserAccessor currentUser, IClock clock) : IServiceCatalogService
 {
     private const decimal MaxMoney = 99999999999999999.99m;
+    private const string DuplicateNameMessage = "Tên dịch vụ đã tồn tại.";
     private const string ConflictMessage = "Dữ liệu đã thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.";
 
     public async Task<ServiceResult<IReadOnlyList<ServiceTypeDto>>> SearchAsync(ServiceTypeFilterRequest? filter = null, CancellationToken ct = default)
@@ -56,9 +58,6 @@ public sealed class ServiceCatalogService(
         var access = await AccessAsync(true, ct);
         if (!access.Succeeded)
             return ServiceResult<ServiceTypeDto>.Fail(access.ErrorCode, access.Errors.ToArray());
-        var code = request.Code?.Trim() ?? string.Empty;
-        if (code.Length is 0 or > 20 || !code.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_'))
-            return ServiceResult<ServiceTypeDto>.Validation("Mã dịch vụ phải có từ 1 đến 20 ký tự chữ, số, dấu gạch ngang hoặc gạch dưới.");
         var validation = Validate(request.Name, request.BasicPrice);
         if (!validation.Succeeded)
             return ServiceResult<ServiceTypeDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
@@ -66,11 +65,17 @@ public sealed class ServiceCatalogService(
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
-            if (await LockedTypeAsync(code, ct) is not null)
-                return ServiceResult<ServiceTypeDto>.Conflict("Mã dịch vụ đã tồn tại.");
+            var nameLock = await CatalogGuards.AcquireCreateLockAsync(db, "Catalog:Create:DICHVU", ct);
+            if (!nameLock.Succeeded)
+                return ServiceResult<ServiceTypeDto>.Fail(nameLock.ErrorCode, nameLock.Errors.ToArray());
+            var name = request.Name.Trim();
+            if (await db.DichVus.AnyAsync(x => x.TenDichVu.ToLower() == name.ToLower(), ct))
+                return ServiceResult<ServiceTypeDto>.Conflict(DuplicateNameMessage);
+            // Mã cũ do người dùng tự đặt (không theo dạng DV + số) được giữ nguyên và không ảnh hưởng số thứ tự.
+            var codes = (await db.DichVus.Select(x => x.MaDichVu).ToListAsync(ct)).Where(IsGeneratedCode);
             var entity = new DichVu
             {
-                MaDichVu = code, TenDichVu = request.Name.Trim(),
+                MaDichVu = ValidationHelpers.GenerateNextCode("DV", codes, 3), TenDichVu = name,
                 DonGiaCoBan = ValidationHelpers.RoundMoney(request.BasicPrice), TinhTrang = "Đang hoạt động"
             };
             db.DichVus.Add(entity);
@@ -98,12 +103,19 @@ public sealed class ServiceCatalogService(
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+            var nameLock = await CatalogGuards.AcquireCreateLockAsync(db, "Catalog:Create:DICHVU", ct);
+            if (!nameLock.Succeeded)
+                return ServiceResult<ServiceTypeDto>.Fail(nameLock.ErrorCode, nameLock.Errors.ToArray());
             var entity = await LockedTypeAsync(code, ct);
             if (entity is null)
                 return ServiceResult<ServiceTypeDto>.NotFound("Không tìm thấy dịch vụ.");
             code = entity.MaDichVu;
             var price = ValidationHelpers.RoundMoney(request.BasicPrice);
+            // Dữ liệu cũ có thể đã trùng tên: chỉ chặn khi đổi tên để vẫn sửa được các thông tin khác.
             var name = request.Name.Trim();
+            if (CatalogGuards.IsRenamed(entity.TenDichVu, name)
+                && await db.DichVus.AnyAsync(x => x.MaDichVu != code && x.TenDichVu.ToLower() == name.ToLower(), ct))
+                return ServiceResult<ServiceTypeDto>.Conflict(DuplicateNameMessage);
             var status = request.IsActive ? "Đang hoạt động" : "Ngừng hoạt động";
             var inUse = await db.CtPhieuDichVus.AnyAsync(x => x.MaDichVu == code, ct);
             if (entity.DonGiaCoBan != price)
@@ -159,7 +171,7 @@ public sealed class ServiceCatalogService(
 
     public async Task<ServiceResult<ServiceSettingsDto>> UpdateSettingsAsync(UpdateServiceSettingsRequest request, CancellationToken ct = default)
     {
-        var access = await AccessAsync(true, ct);
+        var access = await SettingsAccessAsync(ct);
         if (!access.Succeeded)
             return ServiceResult<ServiceSettingsDto>.Fail(access.ErrorCode, access.Errors.ToArray());
         var ratio = request.MinimumPrepaymentRatio;
@@ -201,8 +213,21 @@ public sealed class ServiceCatalogService(
         var access = await BackendRules.ValidateActorAsync(db, actor, ct);
         if (!access.Succeeded) return access;
         return !write || actor.EffectiveCanManageCatalog
-            ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý được thay đổi danh mục và quy định dịch vụ.");
+            ? ServiceResult.Ok() : ServiceResult.Forbidden("Bạn không có quyền thay đổi danh mục dịch vụ.");
     }
+
+    // Quy định khác với danh mục: không cấp được cho nhân viên.
+    private async Task<ServiceResult> SettingsAccessAsync(CancellationToken ct)
+    {
+        var access = await AccessAsync(false, ct);
+        if (!access.Succeeded) return access;
+        return currentUser.GetCurrentUser().EffectiveCanManageSettings
+            ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý được thay đổi quy định.");
+    }
+
+    private static bool IsGeneratedCode(string code) =>
+        code.Length is > 2 and <= 11 && code.StartsWith("DV", StringComparison.OrdinalIgnoreCase)
+        && code.Skip(2).All(char.IsAsciiDigit);
 
     private Task<DichVu?> LockedTypeAsync(string code, CancellationToken ct) => db.DichVus
         .FromSqlInterpolated($"SELECT * FROM [DICHVU] WITH (UPDLOCK, HOLDLOCK) WHERE [MaDichVu] = {code}")

@@ -5,6 +5,7 @@
   const body = document.querySelector('#stocktake-lines');
   const template = document.querySelector('#stocktake-line-template');
   const message = document.querySelector('#stocktake-preview-message');
+  const addButton = document.querySelector('#add-stocktake-line');
   const MAX_QUANTITY = 999999999999999999n;
   // Exact thousandths from invariant server attributes (data-stock), avoiding binary float rounding.
   function milli(raw) {
@@ -50,7 +51,8 @@
       const reason = row.querySelector('[data-field="Reason"]');
       for (const field of row.querySelectorAll('[data-field]')) field.name = `Input.Lines[${index}].${field.dataset.field}`;
       display('number', String(index + 1));
-      const option = product.selectedOptions[0];
+      // Dòng có sẵn là input ẩn, dòng thêm tay là select; cả hai mang cùng thuộc tính data-*.
+      const option = product.selectedOptions ? product.selectedOptions[0] : product;
       const stock = option && product.value ? milli(option.dataset.stock) : null;
       const qty = parseTypedQuantity(actual.value);
       const chosen = !!product.value;
@@ -60,6 +62,7 @@
       if (duplicate) errors.push(`Dòng ${index + 1}: trùng sản phẩm.`);
       display('unit', chosen ? (option.dataset.unit || '—') : '—');
       display('stock', stock === null ? '—' : fmt(stock));
+      display('previous', chosen ? (option.dataset.previous || '') : '');
       const emptyQty = actual.value.trim() === '';
       const invalidQty = !emptyQty && (qty === null || (chosen && option.dataset.decimal !== 'true' && qty % 1000n !== 0n));
       const hint = qty === null ? ' Viết 1500 hoặc 1,5, không viết 1.500.' : '';
@@ -70,11 +73,13 @@
       reason.required = diff !== null && diff !== 0n;
       reason.setCustomValidity(reason.required && !reason.value.trim() ? 'Vui lòng nhập lý do chênh lệch.' : '');
       if (reason.required && !reason.value.trim()) errors.push(`Dòng ${index + 1}: cần lý do chênh lệch.`);
-      row.querySelector('[data-remove-line]').disabled = rows.length === 1;
+      const remove = row.querySelector('[data-remove-line]');
+      if (remove) remove.disabled = rows.length === 1;
     });
     message.textContent = errors.join(' ');
+    window.syncProductChoices(body, template, addButton);
   }
-  document.querySelector('#add-stocktake-line').addEventListener('click', () => { body.append(template.content.cloneNode(true)); refresh(); });
+  addButton.addEventListener('click', () => { body.append(template.content.cloneNode(true)); refresh(); });
   body.addEventListener('click', e => { const button = e.target.closest('[data-remove-line]'); if (button && body.querySelectorAll('[data-stocktake-line]').length > 1) { button.closest('[data-stocktake-line]').remove(); refresh(); } });
   body.addEventListener('input', refresh);
   body.addEventListener('change', refresh);

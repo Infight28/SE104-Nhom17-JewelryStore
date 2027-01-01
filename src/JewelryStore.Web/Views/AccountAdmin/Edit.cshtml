@@ -1,17 +1,15 @@
-@using JewelryStore.Web.Services.Auth
 @model EditEmployeeViewModel
 @{
     ViewData["Title"] = "Sửa tài khoản nhân viên";
-    var canHoldRevert = EmployeeAccountRules.CanHoldRevertRight(Model.Role, Model.Status);
 }
 <div class="page-header">
     <div><h1>Sửa tài khoản nhân viên</h1><p class="page-subtitle">Cập nhật thông tin, vai trò hoặc tình trạng. Mã nhân viên không thay đổi.</p></div>
     <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Quay lại danh sách</a>
 </div>
-<section class="card" style="max-width:720px;">
+<form asp-controller="AccountAdmin" asp-action="Edit" asp-route-id="@Model.EmployeeId" method="post" novalidate class="employee-form">
+    @Html.AntiForgeryToken()
+<section class="card">
     <h2 class="card-title">Nhân viên @Model.EmployeeId</h2>
-    <form asp-controller="AccountAdmin" asp-action="Edit" asp-route-id="@Model.EmployeeId" method="post" novalidate>
-        @Html.AntiForgeryToken()
         <input asp-for="Version" type="hidden" />
         <span asp-validation-for="Version" class="field-validation-error"></span>
         <div asp-validation-summary="ModelOnly" class="validation-summary-errors" role="alert" tabindex="-1"></div>
@@ -54,67 +52,14 @@
                 <span asp-validation-for="ConfirmPassword" class="field-validation-error"></span>
             </div>
         </div>
-        <div class="form-group" data-revert-group data-sales-role="@AuthConstants.Sales" data-active-status="@AuthConstants.ActiveStatus">
-            @if (canHoldRevert)
-            {
-                <label><input asp-for="CanRevertService" /> Được chuyển ngược tình trạng dịch vụ (Đã giao → Chưa giao)</label>
-            }
-            else
-            {
-                <label><input asp-for="CanRevertService" disabled="disabled" /> Được chuyển ngược tình trạng dịch vụ (Đã giao → Chưa giao)</label>
-            }
-            <small id="can-revert-hint" class="muted">@(canHoldRevert
-                ? "Chỉ áp dụng cho nhân viên bán hàng đang làm việc. Có hiệu lực ngay khi lưu, không cần đăng nhập lại; mỗi lần chuyển ngược vẫn phải nhập lý do."
-                : "Chỉ áp dụng cho nhân viên bán hàng đang làm việc; quyền này sẽ tự động bị thu hồi nếu đổi sang nhân viên kho hoặc ngừng sử dụng.")</small>
-            <span asp-validation-for="CanRevertService" class="field-validation-error"></span>
-        </div>
-        <p class="muted">Để trống mật khẩu nếu chỉ sửa tên/họ tên. Khi đổi vai trò của tài khoản đang làm việc hoặc kích hoạt lại, phải nhập mật khẩu mới. Khi ngừng sử dụng, để trống mật khẩu; phiên đăng nhập cũ sẽ bị thu hồi và quyền chuyển ngược (nếu có) sẽ tự động bị thu hồi. Các chứng từ đã lập được giữ nguyên.</p>
+        <p class="muted">Để trống mật khẩu nếu chỉ sửa tên hoặc quyền; quyền mới có hiệu lực ngay, nhân viên không cần đăng nhập lại. Khi đổi vai trò của tài khoản đang làm việc hoặc kích hoạt lại, phải nhập mật khẩu mới. Khi ngừng sử dụng, để trống mật khẩu; phiên đăng nhập cũ sẽ bị thu hồi và quyền chuyển ngược (nếu có) sẽ tự động bị thu hồi. Các chứng từ đã lập được giữ nguyên.</p>
         <div class="form-actions">
             <a class="btn btn-outline" asp-controller="Account" asp-action="Users">Đóng</a>
             <button type="submit" class="btn btn-primary">Lưu thay đổi</button>
         </div>
-    </form>
 </section>
+<partial name="_RightsPanel" model="Model" />
+</form>
 @section Scripts {
-<script>
-(() => {
-  "use strict";
-  const group = document.querySelector("[data-revert-group]");
-  const role = document.getElementById("Role");
-  const status = document.getElementById("Status");
-  const checkbox = document.getElementById("CanRevertService");
-  const hint = document.getElementById("can-revert-hint");
-  if (!group || !role || !status || !checkbox) return;
-
-  const salesRole = group.dataset.salesRole || "NhanVienBanHang";
-  const activeStatus = group.dataset.activeStatus || "Đang làm việc";
-  const isEligible = () => role.value === salesRole && status.value === activeStatus;
-
-  let savedChecked = isEligible() ? checkbox.checked : false;
-  checkbox.addEventListener("change", () => {
-    if (!checkbox.disabled) savedChecked = checkbox.checked;
-  });
-
-  const sync = () => {
-    const eligible = isEligible();
-    if (eligible) {
-      if (checkbox.disabled) checkbox.checked = savedChecked;
-      checkbox.disabled = false;
-    } else {
-      if (!checkbox.disabled) savedChecked = checkbox.checked;
-      checkbox.checked = false;
-      checkbox.disabled = true;
-    }
-    if (hint) {
-      hint.textContent = eligible
-        ? "Chỉ áp dụng cho nhân viên bán hàng đang làm việc. Có hiệu lực ngay khi lưu, không cần đăng nhập lại; mỗi lần chuyển ngược vẫn phải nhập lý do."
-        : "Chỉ áp dụng cho nhân viên bán hàng đang làm việc; quyền này sẽ tự động bị thu hồi nếu đổi sang nhân viên kho hoặc ngừng sử dụng.";
-    }
-  };
-
-  role.addEventListener("change", sync);
-  status.addEventListener("change", sync);
-  sync();
-})();
-</script>
+<script src="~/js/employee-rights.js" asp-append-version="true"></script>
 }

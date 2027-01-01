@@ -11,8 +11,13 @@ namespace JewelryStore.Web.Controllers.Inventory;
 public sealed class InventoryController(IInventoryService service, IClock clock) : SalesInventoryControllerBase
 {
     [HttpGet("stock")]
-    public async Task<IActionResult> SearchStock([FromQuery] StockFilterRequest filter, CancellationToken cancellationToken) =>
-        Ok(new { succeeded = true, data = await service.SearchStockAsync(filter, cancellationToken) });
+    public async Task<IActionResult> SearchStock([FromQuery] StockFilterRequest filter, CancellationToken cancellationToken)
+    {
+        var items = await service.SearchStockAsync(filter, cancellationToken);
+        return User.HidesCost()
+            ? Ok(new { succeeded = true, data = items.Select(x => SalesStaffViews.WithoutCost(x)) })
+            : Ok(new { succeeded = true, data = items });
+    }
 
     [HttpGet("as-of")]
     public async Task<IActionResult> GetStockAsOfDate([FromQuery] DateOnly? date, [FromQuery] string? productCode, CancellationToken cancellationToken) =>

@@ -1,0 +1,47 @@
+@using JewelryStore.Web.Services.Auth
+@model EmployeeAccountFields
+@{
+    var status = (Model as EditEmployeeViewModel)?.Status ?? AuthConstants.ActiveStatus;
+    var selected = Model.Rights ?? [.. StoreRights.DefaultsFor(Model.Role)];
+    var canHoldRevert = EmployeeAccountRules.CanHoldRevertRight(Model.Role, status) && selected.Contains(StoreRights.Service);
+    string DefaultRoles(string right) => string.Join(' ',
+        new[] { AuthConstants.Sales, AuthConstants.Warehouse }.Where(role => StoreRights.DefaultsFor(role).Contains(right)));
+}
+<section class="card rights-panel" aria-labelledby="rights-heading" data-rights-panel
+         data-sales-role="@AuthConstants.Sales" data-active-status="@AuthConstants.ActiveStatus">
+    <h2 id="rights-heading" class="card-title"><span class="card-title-left">Quyền của nhân viên</span><button type="button" class="btn btn-outline btn-sm" data-rights-reset hidden>Về mặc định</button></h2>
+    <input type="hidden" name="RightsSubmitted" value="true" />
+    <p id="rights-note" class="muted" aria-live="polite">Vai trò là bộ quyền mặc định, có thể tích thêm hoặc bỏ bớt cho riêng nhân viên này.</p>
+    <span asp-validation-for="Rights" class="field-validation-error"></span>
+    @foreach (var group in StoreRights.All.GroupBy(x => x.Group))
+    {
+        <fieldset class="rights-group">
+            <legend>@group.Key</legend>
+            @foreach (var right in group)
+            {
+                <label class="rights-item"><input type="checkbox" name="Rights" value="@right.Code" checked="@selected.Contains(right.Code)" data-default-roles="@DefaultRoles(right.Code)" data-needs-cost="@(StoreRights.NeedsViewCost(right.Code) ? "true" : null)" /> <span>@right.Label</span></label>
+                @if (right.Code == StoreRights.Service)
+                {
+                    <div class="rights-child">
+                        @if (canHoldRevert)
+                        {
+                            <label class="rights-item"><input asp-for="CanRevertService" /> <span>Chuyển ngược tình trạng dịch vụ (Đã giao → Chưa giao)</span></label>
+                        }
+                        else
+                        {
+                            <label class="rights-item"><input asp-for="CanRevertService" disabled="disabled" /> <span>Chuyển ngược tình trạng dịch vụ (Đã giao → Chưa giao)</span></label>
+                        }
+                        <small class="muted">Chỉ cấp cho nhân viên bán hàng đang làm việc có quyền lập phiếu dịch vụ; mỗi lần chuyển ngược phải nhập lý do.</small>
+                        <span asp-validation-for="CanRevertService" class="field-validation-error"></span>
+                    </div>
+                }
+            }
+        </fieldset>
+    }
+    <fieldset class="rights-group">
+        <legend>Chỉ quản lý có, không cấp được</legend>
+        <ul class="rights-locked">
+            @foreach (var item in StoreRights.ManagerOnly) { <li>@item</li> }
+        </ul>
+    </fieldset>
+</section>

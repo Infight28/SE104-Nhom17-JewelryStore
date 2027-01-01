@@ -18,7 +18,7 @@ public sealed class ServiceRevenueReportService(ApplicationDbContext db, ICurren
         var actor = currentUser.GetCurrentUser();
         var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
         if (!access.Succeeded) return ServiceResult<ServiceRevenueReportDto>.Fail(access.ErrorCode, access.Errors.ToArray());
-        if (!actor.EffectiveCanViewReports)
+        if (!actor.EffectiveCanViewRevenueReport)
             return ServiceResult<ServiceRevenueReportDto>.Forbidden("Bạn không có quyền xem báo cáo doanh thu dịch vụ.");
         yearMonth = string.IsNullOrWhiteSpace(yearMonth) ? DateOnly.FromDateTime(BackendRules.VietnamNow(clock)).ToString("yyyy-MM") : yearMonth;
         if (!ValidationHelpers.TryParseYearMonth(yearMonth, out var first, out _, out var normalized))

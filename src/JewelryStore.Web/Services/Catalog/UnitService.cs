@@ -249,6 +249,9 @@ internal static class CatalogGuards
             : ServiceResult.Conflict("Hệ thống đang xử lý thao tác tạo danh mục khác. Vui lòng thử lại.");
     }
 
+    public static bool IsRenamed(string currentName, string newName) =>
+        !string.Equals(currentName.Trim(), newName, StringComparison.OrdinalIgnoreCase);
+
     public static ServiceResult<T> WriteConflict<T>() =>
         ServiceResult<T>.Conflict("Dữ liệu đã thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.");
 

@@ -31,7 +31,7 @@
             <div class="revenue-summary-card"><strong>Doanh thu dịch vụ</strong><p id="service-revenue-total">@Money(r.ServiceTotal)</p></div>
             <div class="revenue-summary-card is-total"><strong>Tổng doanh thu</strong><p id="combined-revenue-total">@Money(r.Total)</p></div>
         </div>
-        <div class="header-actions-group no-print"><a class="btn btn-outline" asp-controller="InventoryReports" asp-action="Index" asp-route-yearMonth="@r.YearMonth">Xem tồn kho cùng kỳ</a><a class="btn btn-outline" asp-action="Period" asp-route-yearMonth="@r.YearMonth">Chốt và khóa kỳ báo cáo</a></div>
+        <div class="header-actions-group no-print">@if (User.HasRight(StoreRights.InventoryReport)) { <a class="btn btn-outline" asp-controller="InventoryReports" asp-action="Index" asp-route-yearMonth="@r.YearMonth">Xem tồn kho cùng kỳ</a> }@if (User.IsInRole(AuthConstants.Manager)) { <a class="btn btn-outline" asp-action="Period" asp-route-yearMonth="@r.YearMonth">Chốt và khóa kỳ báo cáo</a> }</div>
     </section>
     @foreach (var group in new[] { (Title: "1. Doanh thu bán hàng", Rows: r.Sales, Total: r.SalesTotal), (Title: "2. Doanh thu dịch vụ", Rows: r.Services, Total: r.ServiceTotal) })
     {

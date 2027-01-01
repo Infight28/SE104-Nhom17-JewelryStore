@@ -9,7 +9,7 @@
 
 ## 1. Phạm vi
 
-- Giữ nguyên 21 bảng nghiệp vụ, 137 thuộc tính và 26 quan hệ khóa ngoại của ERD V2.
+- Giữ nguyên 21 bảng nghiệp vụ, 137 thuộc tính và 26 quan hệ khóa ngoại của ERD V2. Từ 30/12/2026 bổ sung bảng `QUYENNGUOIDUNG` cho phân quyền theo nhân viên.
 - Không suy diễn schema từ Prototype JavaScript, không tự thêm bảng khách hàng, bảng vai trò hoặc bảng sổ kho riêng.
 - Tên bảng/cột SQL giữ theo ERD; tên class C# có thể dùng PascalCase và ánh xạ bằng Fluent API.
 - Navigation property không phải cột dữ liệu mới. Các bảng dùng khóa chính riêng; khóa ngoại không xóa dây chuyền chứng từ.
@@ -45,12 +45,13 @@ Bảng dưới đây liệt kê tên và kiểu cột theo ERD V2; `?` nghĩa l�
 | `CT_PHIEUDICHVU` | MaChiTiet | `MaChiTiet` BIGINT; `SoPhieuDV` VARCHAR(20); `SoDong` INT; `MaDichVu` VARCHAR(20); `DonGiaDichVu` DECIMAL(19,2); `ChiPhiRieng` DECIMAL(19,2); `SoLuong` INT; `TraTruoc` DECIMAL(19,2); `NgayGiaoDuKien` DATE; `TinhTrang` NVARCHAR(20); `GhiChu` NVARCHAR(500)?; `MoTaMonDo` NVARCHAR(500)?; `TinhTrangTiepNhan` NVARCHAR(500)? | `SoPhieuDV` → `PHIEUDICHVU.SoPhieuDV`; `MaDichVu` → `DICHVU.MaDichVu` |
 | `THUTIENDICHVU` | MaPhieuThuDV | `MaPhieuThuDV` VARCHAR(20); `SoPhieuDV` VARCHAR(20); `NgayThu` DATETIME2(0); `SoTienThu` DECIMAL(19,2); `LoaiThu` NVARCHAR(50); `HinhThucThanhToan` NVARCHAR(30); `MaNV_Thu` VARCHAR(20); `GhiChu` NVARCHAR(255)? | `SoPhieuDV` → `PHIEUDICHVU.SoPhieuDV`; `MaNV_Thu` → `NGUOIDUNG.MaNV` |
 | `LICHSUTINHTRANG` | MaLichSu | `MaLichSu` BIGINT; `MaChiTiet` BIGINT; `MaNV` VARCHAR(20); `ThoiDiemCapNhat` DATETIME2(0); `TinhTrangCu` NVARCHAR(20); `TinhTrangMoi` NVARCHAR(20); `LyDo` NVARCHAR(500)? | `MaChiTiet` → `CT_PHIEUDICHVU.MaChiTiet`; `MaNV` → `NGUOIDUNG.MaNV` |
-| `PHIEUKIEMKE` | SoPhieuKK | `SoPhieuKK` VARCHAR(20); `NgayKiemKe` DATETIME2(0); `MaNV_KiemKe` VARCHAR(20); `TrangThaiXacNhan` NVARCHAR(30); `MaNV_XacNhan` VARCHAR(20)?; `NgayXacNhan` DATETIME2(0)?; `GhiChu` NVARCHAR(255)? | `MaNV_KiemKe` → `NGUOIDUNG.MaNV`; `MaNV_XacNhan` → `NGUOIDUNG.MaNV` |
+| `PHIEUKIEMKE` | SoPhieuKK | `SoPhieuKK` VARCHAR(20); `NgayKiemKe` DATETIME2(0); `MaNV_KiemKe` VARCHAR(20); `TrangThaiXacNhan` NVARCHAR(30); `MaNV_XacNhan` VARCHAR(20)?; `NgayXacNhan` DATETIME2(0)?; `LyDoTuChoi` NVARCHAR(255)?; `GhiChu` NVARCHAR(255)? | `MaNV_KiemKe` → `NGUOIDUNG.MaNV`; `MaNV_XacNhan` → `NGUOIDUNG.MaNV` |
 | `CT_PHIEUKIEMKE` | MaCTKK | `MaCTKK` BIGINT; `SoPhieuKK` VARCHAR(20); `MaSP` VARCHAR(20); `TonHeThong` DECIMAL(18,3); `TonThucTe` DECIMAL(18,3); `ChenhLech` DECIMAL(18,3); `LyDoChenhLech` NVARCHAR(255)? | `SoPhieuKK` → `PHIEUKIEMKE.SoPhieuKK`; `MaSP` → `SANPHAM.MaSP` |
 | `KYKETOAN` | MaKy | `MaKy` BIGINT; `Thang` INT; `Nam` INT; `TrangThai` NVARCHAR(30); `NgayChot` DATETIME2(0)?; `NgayKhoa` DATETIME2(0)?; `MaNV_Chot` VARCHAR(20)?; `GhiChu` NVARCHAR(255)? | `MaNV_Chot` → `NGUOIDUNG.MaNV` |
 | `BAOCAOTONKHO_THANG` | MaBCTon | `MaBCTon` BIGINT; `MaKy` BIGINT; `MaSP` VARCHAR(20); `TonDau` DECIMAL(18,3); `SoLuongMua` DECIMAL(18,3); `SoLuongBan` DECIMAL(18,3); `TonCuoi` DECIMAL(18,3) | `MaKy` → `KYKETOAN.MaKy`; `MaSP` → `SANPHAM.MaSP` |
 | `BAOCAODOANHTHU_NGAY` | MaBCDT_Ngay | `MaBCDT_Ngay` BIGINT; `MaKy` BIGINT; `Ngay` DATE; `SoGiaoDichBan` INT; `DoanhThuBan` DECIMAL(19,2); `SoGiaoDichDV` INT; `DoanhThuDV` DECIMAL(19,2); `TongDoanhThuNgay` DECIMAL(19,2) | `MaKy` → `KYKETOAN.MaKy` |
 | `NHATKYTHAYDOIQUYDINH` | MaNhatKy | `MaNhatKy` BIGINT; `LoaiQuyDinh` VARCHAR(40); `MaDoiTuong` VARCHAR(50); `GiaTriCu` NVARCHAR(500)?; `GiaTriMoi` NVARCHAR(500); `ThoiDiemCapNhat` DATETIME2(0); `MaNV_CapNhat` VARCHAR(20); `GhiChu` NVARCHAR(255)? | `MaNV_CapNhat` → `NGUOIDUNG.MaNV` |
+| `QUYENNGUOIDUNG` | MaNV, MaQuyen | `MaNV` VARCHAR(20); `MaQuyen` VARCHAR(30) (CHECK 8 mã quyền); `DuocCap` BIT | `MaNV` → `NGUOIDUNG.MaNV` (xóa dây chuyền) |
 
 ### 3.1. Ràng buộc vật lý đã triển khai
 
@@ -104,10 +105,11 @@ Bảng dưới đây liệt kê tên và kiểu cột theo ERD V2; `?` nghĩa l�
 
 ### 5.3. Phiếu kiểm kê
 
-- Trạng thái: Chờ xác nhận (mặc định), Đã xác nhận. Khi chờ xác nhận, người/ngày xác nhận NULL; khi xác nhận có đủ hai trường, người xác nhận là quản lý khác người kiểm kê; ngày xác nhận không trước ngày kiểm kê.
+- Trạng thái: Chờ xác nhận (mặc định), Đã xác nhận, Từ chối. Khi chờ xác nhận, người/ngày xác nhận và lý do từ chối NULL; khi xác nhận hoặc từ chối, `MaNV_XacNhan`/`NgayXacNhan` lưu quản lý xử lý (khác người kiểm kê) và thời điểm xử lý, không trước ngày kiểm kê. `LyDoTuChoi` bắt buộc có nội dung khi Từ chối, NULL ở hai trạng thái còn lại.
+- Phiếu mới phải có mọi sản phẩm còn tồn (`SoLuongTon > 0`), kể cả hàng ngừng kinh doanh. Người lập được sửa phiếu Chờ xác nhận khi kỳ còn mở; ngày kiểm kê và `TonHeThong` đã ghi được giữ nguyên.
 - Lưu tồn hệ thống và tồn thực tế tại thời điểm kiểm kê; tồn thực tế không âm, đúng đơn vị tính. Không kiểm kê hồi tố theo QĐ12 của V6.
 - `ChenhLech = TonThucTe - TonHeThong` là cột tính, nếu khác 0 bắt buộc lý do có nội dung. UNIQUE(SoPhieuKK, MaSP).
-- Phiếu đã xác nhận không sửa kết quả. Không thay đổi `SANPHAM.SoLuongTon` khi lập hoặc xác nhận kiểm kê.
+- Phiếu đã xác nhận hoặc từ chối không sửa kết quả. Không thay đổi `SANPHAM.SoLuongTon` khi lập hoặc xác nhận kiểm kê.
 
 ## 6. Phiếu dịch vụ và thanh toán
 
@@ -176,6 +178,8 @@ Database kiểm thử: `JewelryStore_Dev`, SQL Server 2022, EF Core 10.0.16.
 |---|---|
 | `20261221035304_InitialCreate` | Đã áp dụng, tạo 21 bảng nghiệp vụ |
 | `20261221040337_SeedInitialSettings` | Đã áp dụng, tạo THAMSO nếu chưa có |
+| `20261229154700_AddStocktakeRejection` | Chưa áp dụng trên DEV; thêm `PHIEUKIEMKE.LyDoTuChoi` và trạng thái Từ chối |
+| `20261230094536_AddEmployeeRights` | Chưa áp dụng trên DEV; thêm bảng `QUYENNGUOIDUNG` |
 
 - `THAMSO`: bản ghi `MaThamSo = 1`, `TiLeTraTruoc = 0.5000` đã được xác nhận sau khi áp dụng migration. Không ghi đè cấu hình đang tồn tại khi khởi tạo lại.
 - `scripts/database/SeedDemoCatalog.sql`: dữ liệu danh mục DEV đã được tạo gồm 5 đơn vị tính, 4 loại sản phẩm, 6 sản phẩm, 3 nhà cung cấp, 4 dịch vụ. Các bản ghi demo có mã `DEMO_`; tồn kho và giá mua sản phẩm mẫu ban đầu bằng 0. Thông tin nhà cung cấp mẫu đã được bổ sung theo xác nhận của người thực hiện.

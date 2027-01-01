@@ -18,14 +18,14 @@ public sealed class SalesAndServicesReportIntegrationTests
         f.Clock.Today = new(2026, 12, 20);
         f.Clock.UtcNow = new(2026, 12, 20, 8, 0, 0, DateTimeKind.Utc);
         var catalog = new ServiceCatalogService(f.OpenContext(), f.Actor(UserRole.Manager), f.Clock);
-        Assert.True((await catalog.CreateAsync(new() { Code = "DV_COMBINED", Name = "Gia công test", BasicPrice = 100m })).Succeeded);
+        Assert.True((await catalog.CreateAsync(new() { Name = "Gia công test", BasicPrice = 100m })).Succeeded);
         var db = f.OpenContext();
         var orders = new ServiceOrderService(db, new PeriodLockChecker(db), f.Actor(UserRole.SalesStaff), f.Clock);
         var order = await orders.CreateAsync(new CreateServiceOrderRequest
         {
             VoucherCode = "DV_GROUP_TEST", InitialPaymentCode = "TD_GROUP_TEST",
             CustomerName = "Khách thử", CustomerPhone = "0901234567",
-            Lines = [new() { ServiceTypeId = "DV_COMBINED", Quantity = 1, PrepaidAmount = 50m, DeliveryDate = new(2026, 12, 25) }]
+            Lines = [new() { ServiceTypeId = "DV001", Quantity = 1, PrepaidAmount = 50m, DeliveryDate = new(2026, 12, 25) }]
         });
         Assert.True(order.Succeeded, order.Message);
 
