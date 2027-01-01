@@ -15,6 +15,8 @@ public class PhieuKiemKe
 
     public DateTime? NgayXacNhan { get; set; }
 
+    public string? LyDoTuChoi { get; set; }
+
     public string? GhiChu { get; set; }
 
     public NguoiDung NguoiKiemKe { get; set; } = null!;

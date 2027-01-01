@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
+using JewelryStore.Web.Controllers.Common;
 using JewelryStore.Web.Models.DTOs.Catalog;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Inventory;
@@ -23,6 +25,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
     IInventoryService inventory) : Controller
 {
     private static readonly CultureInfo Vn = CultureInfo.GetCultureInfo("vi-VN");
+    private static readonly Regex PlainDecimalRegex = new(@"^[0-9]+([.,][0-9]+)?$", RegexOptions.Compiled);
     private const decimal MaxMoney = 99999999999999999.99m;
     private const decimal MaxProfitPercent = 99999.9999m;
 
@@ -41,6 +44,14 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         || name.Contains(query, StringComparison.OrdinalIgnoreCase);
     private static CatalogPageRow Row(string id, bool canDelete, params string[] cells) => new(id, cells, canDelete);
 
+    private static (string[] Headers, IReadOnlyList<CatalogPageRow> Rows) WithoutColumns(
+        string[] headers, IReadOnlyList<CatalogPageRow> rows, params string[] hidden)
+    {
+        var keep = Enumerable.Range(0, headers.Length).Where(i => !hidden.Contains(headers[i])).ToArray();
+        return (keep.Select(i => headers[i]).ToArray(),
+            rows.Select(r => r with { Cells = keep.Select(i => r.Cells[i]).ToArray() }).ToArray());
+    }
+
     [HttpGet("{kind?}")]
     public async Task<IActionResult> Index([FromRoute] string kind = "products", [FromQuery] string? q = null,
         [FromQuery] string? status = null, CancellationToken ct = default)
@@ -52,6 +63,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         bool? active = state == "active" ? true : state == "inactive" ? false : null;
         IReadOnlyList<CatalogPageRow> rows;
         string[] headers;
+        var hideCost = User.HidesCost();
         switch (kind)
         {
             case "products":
@@ -60,11 +72,13 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
                     .Select(p => Row(p.Id, !p.HasTransactions && p.CurrentStock == 0m, p.Code, p.Name,
                         p.ProductTypeName, p.UnitName, Money(p.PurchasePrice), Percent(p.ProfitRate), Money(p.SellingPrice),
                         Qty(p.CurrentStock), p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")).ToArray();
+                if (hideCost) (headers, rows) = WithoutColumns(headers, rows, "Giá mua (đ)", "Lợi nhuận");
                 break;
             case "types":
                 headers = ["Mã loại", "Tên loại sản phẩm", "Đơn vị tính", "Tỷ lệ lợi nhuận", "Đang được sử dụng"];
                 rows = (await types.GetAllAsync(ct)).Where(p => Matches(p.Id, p.Name, query))
                     .Select(p => Row(p.Id, !p.IsInUse, p.Code, p.Name, p.UnitName, Percent(p.ProfitRate), p.IsInUse ? "Có" : "Không")).ToArray();
+                if (hideCost) (headers, rows) = WithoutColumns(headers, rows, "Tỷ lệ lợi nhuận");
                 break;
             case "units":
                 headers = ["Mã ĐVT", "Tên đơn vị tính", "Cho phép số lượng lẻ", "Đang được sử dụng"];
@@ -86,7 +100,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
                 break;
         }
         return View(new CatalogPageViewModel(kind, label, query, state, HasStatus(kind),
-            User.IsInRole(AuthConstants.Manager), headers, rows));
+            User.HasRight(StoreRights.Catalog), headers, rows));
     }
 
     [HttpGet("/stock-lookup")]
@@ -101,16 +115,18 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         var state = (status ?? "all").Trim();
         if (state == "") state = "all";
         var unit = (unitId ?? "").Trim();
-        var priceText = (purchasePrice ?? "").Trim();
-        var profitText = (profitPercent ?? "").Trim();
+        // Lọc theo giá mua hoặc lợi nhuận cũng làm lộ số liệu nên bỏ qua với nhân viên bán hàng.
+        var hideCost = User.HidesCost();
+        var priceText = hideCost ? "" : (purchasePrice ?? "").Trim();
+        var profitText = hideCost ? "" : (profitPercent ?? "").Trim();
         var quantityText = (quantity ?? "").Trim();
         var productTypes = await types.GetAllAsync(ct);
         var allUnits = await units.GetAllAsync(ct);
         var page = new StockLookupPageViewModel(query, productTypeId, level, productTypes, [])
-        { Units = allUnits, UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText };
-        var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua");
-        var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận");
-        var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn");
+        { Units = allUnits, UnitId = unit, Status = state, PurchasePrice = priceText, ProfitPercent = profitText, Quantity = quantityText, HideCost = hideCost };
+        var price = StockNumber(priceText, 2, MaxMoney, "Đơn giá mua", allowGrouping: true);
+        var profit = StockNumber(profitText, 4, MaxProfitPercent, "Tỷ lệ lợi nhuận", allowGrouping: false);
+        var amount = StockNumber(quantityText, 3, 999999999999999.999m, "Số lượng tồn", allowGrouping: true);
         if (state is not ("all" or "active" or "inactive")) ModelState.AddModelError("", "Tình trạng sản phẩm không hợp lệ.");
         if (unit.Length > 0 && !allUnits.Any(u => string.Equals(u.Id, unit, StringComparison.OrdinalIgnoreCase))) ModelState.AddModelError("", "Đơn vị tính không hợp lệ.");
         if (!ModelState.IsValid) return View(page);
@@ -127,18 +143,30 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
             (!amount.HasValue || p.CurrentStock == amount.Value)).ToArray() });
     }
 
-    private decimal? StockNumber(string text, int scale, decimal max, string label)
+    private decimal? StockNumber(string text, int scale, decimal max, string label, bool allowGrouping)
     {
         if (text.Length == 0) return null;
-        var raw = text.Replace(',', '.');
-        if (raw.Length <= 32 && raw.All(c => char.IsAsciiDigit(c) || c == '.') &&
-            decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) &&
-            value >= 0m && value <= max && decimal.Round(value, scale) == value) return value;
+        var parsed = allowGrouping
+            ? TypedNumber.TryParse(text, scale, max, out var value)
+            : TryPlainDecimal(text, scale, max, out value);
+        if (parsed) return value;
         ModelState.AddModelError("", $"{label} không hợp lệ. Nhập số không âm, tối đa {scale} chữ số thập phân.");
         return null;
     }
 
-    [Authorize(Roles = AuthConstants.Manager)]
+    private static bool TryPlainDecimal(string? input, int scale, decimal max, out decimal value)
+    {
+        value = 0m;
+        var text = (input ?? "").Trim();
+        if (text.Length is 0 or > 32 || !PlainDecimalRegex.IsMatch(text)) return false;
+        var normalized = text.Replace(',', '.');
+        var sep = normalized.IndexOf('.');
+        if (sep >= 0 && normalized.Length - sep - 1 > scale) return false;
+        return decimal.TryParse(normalized, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value)
+            && value >= 0m && value.Scale <= scale && value <= max;
+    }
+
+    [RequireRight(StoreRights.Catalog)]
     [HttpGet("{kind}/create")]
     public async Task<IActionResult> Create([FromRoute] string kind, CancellationToken ct)
     {
@@ -146,7 +174,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         return await EditorAsync(kind, null, new CatalogPageInput { Amount = "0" }, false, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Manager)]
+    [RequireRight(StoreRights.Catalog)]
     [HttpPost("{kind}/create")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([FromRoute] string kind, [Bind(Prefix = "Input")] CatalogPageInput input, CancellationToken ct)
@@ -163,7 +191,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
                 "types" => await types.CreateAsync(new CreateProductTypeRequest { Name = input.Name!, UnitId = input.ReferenceId!, ProfitRate = amount / 100m }, ct),
                 "products" => await products.CreateAsync(new CreateProductRequest { Name = input.Name!, ProductTypeId = input.ReferenceId!, PurchasePrice = amount, IsActive = true }, ct),
                 "suppliers" => await suppliers.CreateAsync(new CreateSupplierRequest { Name = input.Name!, Address = input.Address, Phone = input.Phone, IsActive = true }, ct),
-                _ => await services.CreateAsync(new CreateServiceTypeRequest { Code = input.Code!, Name = input.Name!, BasicPrice = amount }, ct)
+                _ => await services.CreateAsync(new CreateServiceTypeRequest { Name = input.Name!, BasicPrice = amount }, ct)
             };
         }
         catch (Exception ex) when (DatabaseWriteConflicts.IsWriteConflict(ex)) { result = WriteConflict(); }
@@ -173,7 +201,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         return await EditorAsync(kind, null, input, false, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Manager)]
+    [RequireRight(StoreRights.Catalog)]
     [HttpGet("{kind}/{id}/edit")]
     public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string id, CancellationToken ct)
     {
@@ -183,7 +211,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         return await EditorAsync(kind, id, loaded.Data!.Input, loaded.Data.PriceLocked, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Manager)]
+    [RequireRight(StoreRights.Catalog)]
     [HttpPost("{kind}/{id}/edit")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit([FromRoute] string kind, [FromRoute] string id,
@@ -217,7 +245,7 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         return await EditorAsync(kind, id, input, current.PriceLocked, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Manager)]
+    [RequireRight(StoreRights.Catalog)]
     [HttpPost("{kind}/{id}/delete")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete([FromRoute] string kind, [FromRoute] string id, CancellationToken ct)
@@ -262,12 +290,9 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
     private decimal ValidateInput(string kind, CatalogPageInput input, bool isEdit)
     {
         input.Name = input.Name?.Trim();
-        input.Code = input.Code?.Trim();
         input.ReferenceId = input.ReferenceId?.Trim();
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Length > NameLimit(kind))
             ModelState.AddModelError("Input.Name", $"Tên bắt buộc, tối đa {NameLimit(kind)} ký tự.");
-        if (kind == "services" && !isEdit && (!ValidId(input.Code) || !input.Code!.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')))
-            ModelState.AddModelError("Input.Code", "Mã dịch vụ bắt buộc, tối đa 20 ký tự chữ/số/gạch ngang/gạch dưới.");
         if ((kind is "products" or "types") && !ValidId(input.ReferenceId))
             ModelState.AddModelError("Input.ReferenceId", "Vui lòng chọn danh mục liên quan.");
         if (kind == "suppliers")
@@ -276,19 +301,42 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
             if (input.Phone?.Length > 20 || !ValidationHelpers.IsValidVietnamPhone(input.Phone, required: false))
                 ModelState.AddModelError("Input.Phone", "Số điện thoại không hợp lệ.");
         }
+        if (kind == "units")
+        {
+            if (ModelState.TryGetValue("Input.AllowDecimal", out var allowState) && allowState.Errors.Count > 0)
+            {
+                allowState.Errors.Clear();
+                allowState.Errors.Add("Giá trị cho phép số lượng lẻ không hợp lệ.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.AllowDecimal");
+        }
+
+        if (isEdit && HasStatus(kind))
+        {
+            if (ModelState.TryGetValue("Input.IsActive", out var activeState) && activeState.Errors.Count > 0)
+            {
+                activeState.Errors.Clear();
+                activeState.Errors.Add("Giá trị tình trạng không hợp lệ.");
+            }
+        }
+        else
+        {
+            ModelState.Remove("Input.IsActive");
+        }
+
         if (kind is not ("products" or "types" or "services")) return 0m;
-        // Accept one decimal separator, no grouping or exponent. Client and server agree across locales.
-        // Riêng đơn giá dịch vụ nhận cả "100.000" như các biểu mẫu dịch vụ.
-        var raw = (input.Amount ?? "").Trim().Replace(',', '.');
-        var amount = 0m;
-        if (kind == "services" ? !TypedNumber.TryParse(input.Amount, 2, MaxMoney, out amount)
-            : raw.Length > 32 || !decimal.TryParse(raw, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount)
-            || amount < 0 || amount > (kind == "types" ? MaxProfitPercent : MaxMoney)
-            || Math.Round(amount, kind == "types" ? 4 : 2) != amount)
+        // Tiền (sản phẩm & dịch vụ) dùng chung TypedNumber ("100.000" là một trăm nghìn); tỷ lệ lợi nhuận dùng số thập phân thuần.
+        var validAmount = kind == "types"
+            ? TryPlainDecimal(input.Amount, 4, MaxProfitPercent, out var amount)
+            : TypedNumber.TryParse(input.Amount, 2, MaxMoney, out amount);
+        if (!validAmount)
         {
             ModelState.AddModelError("Input.Amount", kind == "types"
                 ? "Nhập phần trăm không âm, tối đa 4 chữ số thập phân, trong giới hạn cho phép. Ví dụ 10 cho 10%."
-                : "Nhập số tiền không âm, tối đa 2 chữ số thập phân, trong giới hạn cho phép.");
+                : "Nhập số tiền không âm, tối đa 2 chữ số thập phân, trong giới hạn cho phép. Gõ 100000 hoặc 100.000 đều được.");
             return 0m;
         }
         return amount;
@@ -299,14 +347,32 @@ public sealed class CatalogPagesController(IUnitService units, IProductTypeServi
         ? ServiceResult<Loaded>.Ok(map(source.Data!))
         : ServiceResult<Loaded>.Fail(source.ErrorCode, source.Errors.ToArray());
 
-    private async Task<ServiceResult<Loaded>> LoadAsync(string kind, string id, CancellationToken ct) => kind switch
+    private async Task<ServiceResult<Loaded>> LoadAsync(string kind, string id, CancellationToken ct)
     {
-        "units" => Convert(await units.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, AllowDecimal = x.AllowDecimal })),
-        "types" => Convert(await types.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.UnitId, Amount = Number(x.ProfitRate * 100m) })),
-        "products" => Convert(await products.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.ProductTypeId, Amount = Number(x.PurchasePrice), IsActive = x.IsActive }, x.HasTransactions)),
-        "suppliers" => Convert(await suppliers.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Address = x.Address, Phone = x.Phone, IsActive = x.IsActive })),
-        _ => Convert(await services.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Amount = Number(x.BasicPrice), IsActive = x.IsActive }))
-    };
+        if (kind == "products")
+        {
+            var loaded = await products.GetByIdAsync(id, ct);
+            if (!loaded.Succeeded || loaded.Data is null)
+                return ServiceResult<Loaded>.Fail(loaded.ErrorCode, loaded.Errors.ToArray());
+            var priceLocked = await products.IsPurchasePriceLockedAsync(id, ct);
+            return ServiceResult<Loaded>.Ok(new(
+                new CatalogPageInput
+                {
+                    Name = loaded.Data.Name,
+                    ReferenceId = loaded.Data.ProductTypeId,
+                    Amount = Number(loaded.Data.PurchasePrice),
+                    IsActive = loaded.Data.IsActive
+                },
+                priceLocked));
+        }
+        return kind switch
+        {
+            "units" => Convert(await units.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, AllowDecimal = x.AllowDecimal })),
+            "types" => Convert(await types.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, ReferenceId = x.UnitId, Amount = Number(x.ProfitRate * 100m) })),
+            "suppliers" => Convert(await suppliers.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Address = x.Address, Phone = x.Phone, IsActive = x.IsActive })),
+            _ => Convert(await services.GetByIdAsync(id, ct), x => new(new CatalogPageInput { Name = x.Name, Amount = Number(x.BasicPrice), IsActive = x.IsActive }))
+        };
+    }
 
     private async Task<IActionResult> EditorAsync(string kind, string? id, CatalogPageInput input, bool priceLocked, CancellationToken ct)
     {

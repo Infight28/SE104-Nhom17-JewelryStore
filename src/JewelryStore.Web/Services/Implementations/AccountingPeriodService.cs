@@ -21,7 +21,8 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
         var access = await CheckManagerAsync(cancellationToken);
         if (!access.Succeeded) return Failure(access);
         if (!TryMonth(year, month, out _)) return ServiceResult<AccountingPeriodDto>.Validation("Tháng/năm kế toán không hợp lệ.");
-        var period = await db.KyKeToans.AsNoTracking().SingleOrDefaultAsync(x => x.Nam == year && x.Thang == month, cancellationToken);
+        var period = await db.KyKeToans.AsNoTracking().Include(x => x.NguoiChot)
+            .SingleOrDefaultAsync(x => x.Nam == year && x.Thang == month, cancellationToken);
         return ServiceResult<AccountingPeriodDto>.Ok(period is null ? new(null, year, month, "Mở", null, null, null, null) : Map(period));
     }
 
@@ -47,7 +48,9 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
             return ServiceResult<AccountingPeriodDto>.Validation("Tháng/năm kế toán không hợp lệ.");
         if (request.TargetStatus is not ("Đã chốt" or "Đã khóa"))
             return ServiceResult<AccountingPeriodDto>.Validation("Chỉ chuyển kỳ Mở sang Đã chốt, rồi Đã chốt sang Đã khóa; không mở lại kỳ đã chốt/khóa.");
-        var note = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        var note = string.IsNullOrWhiteSpace(request.Reason)
+            ? null
+            : request.Reason.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
         if (note?.Length > 255) return ServiceResult<AccountingPeriodDto>.Validation("Ghi chú kỳ kế toán không quá 255 ký tự.");
         var now = BackendRules.VietnamNow(clock);
         if (start > now)
@@ -73,7 +76,8 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
                     .SetProperty(x => x.NgayKhoa, (DateTime?)now)
                     .SetProperty(x => x.GhiChu, note ?? period.GhiChu), cancellationToken);
             if (changed != 1) return ServiceResult<AccountingPeriodDto>.Conflict("Kỳ kế toán đã thay đổi; hãy tải lại.");
-            var locked = await db.KyKeToans.AsNoTracking().SingleAsync(x => x.MaKy == period.MaKy, cancellationToken);
+            var locked = await db.KyKeToans.AsNoTracking().Include(x => x.NguoiChot)
+                .SingleAsync(x => x.MaKy == period.MaKy, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return ServiceResult<AccountingPeriodDto>.Ok(Map(locked), "Đã khóa kỳ; giữ nguyên số liệu đã chốt.");
         }
@@ -90,7 +94,7 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
             .Where(x => x.TrangThaiXacNhan == "Chờ xác nhận" && x.NgayKiemKe >= openFrom && x.NgayKiemKe < start.AddMonths(1))
             .OrderBy(x => x.NgayKiemKe).Select(x => x.SoPhieuKK).FirstOrDefaultAsync(cancellationToken);
         if (pendingStocktake is not null)
-            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu kiểm kê {pendingStocktake} còn chờ xác nhận; hãy xác nhận trước khi chốt vì sau khi chốt sẽ không xác nhận được.");
+            return ServiceResult<AccountingPeriodDto>.Conflict($"Phiếu kiểm kê {pendingStocktake} còn chờ xác nhận; hãy xác nhận hoặc từ chối trước khi chốt vì sau khi chốt sẽ không xử lý được.");
         var pendingPurchase = await db.PhieuMuaHangs.AsNoTracking()
             .Where(x => x.TrangThaiXuLy == "Chờ duyệt" && x.NgayLap >= openFrom && x.NgayLap < start.AddMonths(1))
             .OrderBy(x => x.NgayLap).Select(x => x.SoPhieuMua).FirstOrDefaultAsync(cancellationToken);
@@ -146,8 +150,10 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
             TongDoanhThuNgay = x.SaleRevenue + x.ServiceRevenue
         }).ToList();
         await db.SaveChangesAsync(cancellationToken);
+        var saved = await db.KyKeToans.AsNoTracking().Include(x => x.NguoiChot)
+            .SingleAsync(x => x.MaKy == period.MaKy, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return ServiceResult<AccountingPeriodDto>.Ok(Map(period), "Đã chốt tồn kho và doanh thu trong cùng giao dịch.");
+        return ServiceResult<AccountingPeriodDto>.Ok(Map(saved), "Đã chốt tồn kho và doanh thu trong cùng giao dịch.");
     }
 
     private async Task<ServiceResult> CheckManagerAsync(CancellationToken cancellationToken)
@@ -155,7 +161,7 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
         var actor = currentUser.GetCurrentUser();
         var access = await BackendRules.ValidateActorAsync(db, actor, cancellationToken);
         if (!access.Succeeded) return access;
-        return actor.EffectiveCanViewReports ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý có quyền xem hoặc chốt/khóa kỳ kế toán.");
+        return actor.EffectiveCanManagePeriods ? ServiceResult.Ok() : ServiceResult.Forbidden("Chỉ quản lý có quyền xem hoặc chốt/khóa kỳ kế toán.");
     }
 
     private static bool TryMonth(int year, int month, out DateTime start)
@@ -167,7 +173,10 @@ public sealed class AccountingPeriodService(ApplicationDbContext db, ICurrentUse
     }
 
     private static AccountingPeriodDto Map(KyKeToan period) => new(period.MaKy, period.Nam, period.Thang,
-        period.TrangThai, period.MaNV_Chot, period.NgayChot, period.NgayKhoa, period.GhiChu);
+        period.TrangThai, period.MaNV_Chot, period.NgayChot, period.NgayKhoa, period.GhiChu)
+    {
+        ClosedByName = period.NguoiChot?.TenNV
+    };
 
     private static bool ValidQuantity(decimal quantity, bool allowDecimal) =>
         quantity == 0m || ValidationHelpers.IsQuantityValidForUnit(quantity, allowDecimal);

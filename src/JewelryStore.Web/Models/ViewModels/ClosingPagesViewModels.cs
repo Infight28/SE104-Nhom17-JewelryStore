@@ -21,8 +21,19 @@ public sealed class StocktakePageLineInput
 
 public sealed record StocktakeListPage(StocktakeFilterRequest Filter, IReadOnlyList<StocktakeDto> Rows);
 public sealed record StocktakeEditorPage(StocktakePageInput Input, IReadOnlyList<ProductStockDto> Products,
-    bool PeriodOpen, string Today);
-public sealed record StocktakeDetailPage(StocktakeDto Receipt, bool CanConfirm);
+    bool PeriodOpen, string Today)
+{
+    public bool IsEdit { get; init; }
+    /// <summary>Sản phẩm bắt buộc có trên phiếu vì còn tồn hệ thống; không cho xóa dòng.</summary>
+    public required IReadOnlySet<string> RequiredProductIds { get; init; }
+    public required IReadOnlyDictionary<string, PreviousDifferenceDto> PreviousDifferences { get; init; }
+}
+public sealed record StocktakeDetailPage(StocktakeDto Receipt, bool CanConfirm)
+{
+    public bool CanEdit { get; init; }
+    public required IReadOnlyDictionary<string, PreviousDifferenceDto> PreviousDifferences { get; init; }
+    public bool PendingBlockedByClosedPeriod { get; init; }
+}
 public sealed record RevenuePage(string YearMonth, CombinedRevenueReport? Report);
 public sealed record PeriodPage(string YearMonth, AccountingPeriodDto? Period, bool IsFuture, bool NotEnded);
 public sealed record ServiceRulePage(string Percent, string? Note, bool HasSettings);

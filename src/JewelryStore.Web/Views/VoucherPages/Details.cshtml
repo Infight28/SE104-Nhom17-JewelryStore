@@ -32,13 +32,13 @@
             @if (p.ProcessedAt.HasValue) { <div><strong>Người xử lý:</strong> @(string.IsNullOrWhiteSpace(Model.ProcessedByName) ? p.ProcessedBy : $"{Model.ProcessedByName} ({p.ProcessedBy})")</div><div><strong>Ngày xử lý:</strong> @p.ProcessedAt.Value.ToString("dd/MM/yyyy HH:mm")</div> }
             @if (!string.IsNullOrWhiteSpace(p.RejectReason)) { <div><strong>Lý do từ chối:</strong> @p.RejectReason</div> }
         </div>
-        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th class="print-nowrap">ĐVT</th><th class="text-right">SL</th><th class="text-right">Đơn giá mua (đ)</th><th class="text-right">Thành tiền (đ)</th></tr></thead><tbody>
+        <div class="table-wrap"><table class="table"><thead><tr><th>STT</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th class="print-nowrap">ĐVT</th><th class="text-right">SL</th>@if (!Model.HideCost) { <th class="text-right">Đơn giá mua (đ)</th><th class="text-right">Thành tiền (đ)</th> }</tr></thead><tbody>
         @foreach (var l in p.Lines)
         {
             var item = Model.Products.GetValueOrDefault(l.ProductId);
-            <tr><td>@l.LineNumber</td><td>@l.ProductId — @l.ProductName</td><td>@(item?.ProductTypeName ?? "—")</td><td class="print-nowrap">@l.UnitName</td><td class="text-right">@Qty(l.Quantity)</td><td class="text-right money-nowrap">@Money(l.UnitPrice)</td><td class="text-right money-nowrap">@Money(l.LineTotal)</td></tr>
+            <tr><td>@l.LineNumber</td><td>@l.ProductId — @l.ProductName</td><td>@(item?.ProductTypeName ?? "—")</td><td class="print-nowrap">@l.UnitName</td><td class="text-right">@Qty(l.Quantity)</td>@if (!Model.HideCost) { <td class="text-right money-nowrap">@Money(l.UnitPrice)</td><td class="text-right money-nowrap">@Money(l.LineTotal)</td> }</tr>
         }
-        </tbody><tfoot><tr><th colspan="6" class="text-right">Tổng tiền (đ)</th><th class="text-right money-nowrap">@Money(p.TotalAmount)</th></tr></tfoot></table></div>
+        </tbody>@if (!Model.HideCost) { <tfoot><tr><th colspan="6" class="text-right">Tổng tiền (đ)</th><th class="text-right money-nowrap">@Money(p.TotalAmount)</th></tr></tfoot> }</table></div>
         <div class="signature-grid print-signature-grid print-only">
             <div class="signature-box"><strong>Người lập phiếu</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>
             <div class="signature-box"><strong>Nhà cung cấp</strong><span>(Ký, ghi rõ họ tên)</span><div class="signature-space"></div></div>

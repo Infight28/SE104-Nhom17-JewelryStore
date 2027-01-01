@@ -28,6 +28,12 @@ public abstract class SalesInventoryControllerBase : ControllerBase
         return MapError(result);
     }
 
+    // Nhân viên bán hàng nhận bản dữ liệu không có giá mua và tỷ lệ lợi nhuận.
+    protected IActionResult FromResult<T>(ServiceResult<T> result, Func<T, object> salesStaffView) =>
+        result.Succeeded && User.HidesCost()
+            ? Ok(new { succeeded = true, message = result.Message, data = salesStaffView(result.Data!) })
+            : FromResult(result);
+
     private IActionResult MapError(ServiceResult result)
     {
         var payload = new

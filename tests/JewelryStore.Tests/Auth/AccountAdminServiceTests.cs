@@ -1,7 +1,9 @@
+using System.ComponentModel.DataAnnotations;
 using JewelryStore.Tests.TestSupport;
 using JewelryStore.Web.Models.DTOs.Auth;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.Entities;
+using JewelryStore.Web.Models.ViewModels;
 using JewelryStore.Web.Services.Auth;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -77,7 +79,7 @@ public sealed class AccountAdminServiceTests
     }
 
     [SqlServerFact]
-    public async Task ChangingEmployeeRolePreservesSeparatelyGrantedRevertRight()
+    public async Task ChangingSalesRoleToWarehouseClearsRevertRight()
     {
         await using var factory = await AuthWebFactory.CreateAsync();
         var database = factory.Database;
@@ -88,7 +90,9 @@ public sealed class AccountAdminServiceTests
         var original = await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None);
         Assert.True(original.Succeeded);
         var originalAccount = Assert.IsType<EditableEmployeeAccount>(original.Account);
+        Assert.True(originalAccount.CanRevertService);
 
+        // Even if caller leaves CanRevertService = true from the loaded form, switching away from sales clears it.
         var result = await service.EditAsync(actor, "BAN_TEST",
             EditRequest(originalAccount, NewPassword) with { Role = AuthConstants.Warehouse },
             CancellationToken.None);
@@ -98,11 +102,186 @@ public sealed class AccountAdminServiceTests
         Assert.Equal("BAN_TEST", employee.MaNV);
         Assert.Equal(AuthConstants.Warehouse, employee.VaiTro);
         Assert.Equal(AuthConstants.ActiveStatus, employee.TinhTrang);
-        Assert.True(employee.CoQuyenChuyenNguoc);
+        Assert.False(employee.CoQuyenChuyenNguoc);
         Assert.NotEqual(PasswordVerificationResult.Failed,
             new PasswordHasher<NguoiDung>().VerifyHashedPassword(employee, employee.MatKhau, NewPassword));
         Assert.Equal(PasswordVerificationResult.Failed,
             new PasswordHasher<NguoiDung>().VerifyHashedPassword(employee, employee.MatKhau, AuthWebFactory.TestPassword));
+    }
+
+    [SqlServerFact]
+    public async Task DeactivatingSalesEmployeeClearsRevertRightAndReactivationDoesNotRestoreIt()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        var database = factory.Database;
+        await database.OpenContext().NguoiDungs.Where(x => x.MaNV == "BAN_TEST")
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.CoQuyenChuyenNguoc, true));
+        var actor = await ActorAsync(database, "QL_TEST");
+        var service = Service(database);
+        var original = await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None);
+        Assert.True(original.Succeeded);
+        var originalAccount = Assert.IsType<EditableEmployeeAccount>(original.Account);
+        Assert.True(originalAccount.CanRevertService);
+
+        var deactivated = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(originalAccount) with { Status = EmployeeAccountRules.InactiveStatus },
+            CancellationToken.None);
+
+        Assert.True(deactivated.Succeeded);
+        var inactive = await database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
+        Assert.Equal(EmployeeAccountRules.InactiveStatus, inactive.TinhTrang);
+        Assert.False(inactive.CoQuyenChuyenNguoc);
+
+        var reloaded = await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None);
+        Assert.True(reloaded.Succeeded);
+        var reloadedAccount = Assert.IsType<EditableEmployeeAccount>(reloaded.Account);
+        Assert.False(reloadedAccount.CanRevertService);
+
+        var reactivated = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(reloadedAccount, NewPassword) with { Status = AuthConstants.ActiveStatus },
+            CancellationToken.None);
+
+        Assert.True(reactivated.Succeeded);
+        var activeAgain = await database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
+        Assert.Equal(AuthConstants.ActiveStatus, activeAgain.TinhTrang);
+        Assert.False(activeAgain.CoQuyenChuyenNguoc);
+    }
+
+    [SqlServerFact]
+    public async Task WarehouseAndInactiveAccountsCannotBeGrantedRevertRightWhileActiveSalesCan()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        var database = factory.Database;
+        var actor = await ActorAsync(database, "QL_TEST");
+        var service = Service(database);
+
+        // 1. Active warehouse employee cannot be granted CanRevertService.
+        var khoAccount = Assert.IsType<EditableEmployeeAccount>(
+            (await service.GetForEditAsync(actor, "KHO_TEST", CancellationToken.None)).Account);
+        var khoGrant = await service.EditAsync(actor, "KHO_TEST",
+            EditRequest(khoAccount) with { CanRevertService = true }, CancellationToken.None);
+        Assert.False(khoGrant.Succeeded);
+        Assert.Equal(ServiceErrorCode.ValidationError, khoGrant.ErrorCode);
+        var khoError = Assert.Single(khoGrant.FieldErrors);
+        Assert.Equal(nameof(EditEmployeeAccountRequest.CanRevertService), khoError.Field);
+        Assert.Contains("nhân viên bán hàng đang làm việc", khoError.Message);
+        Assert.False(await database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "KHO_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        // 2. Active sales without revert right cannot explicitly grant it while switching to warehouse or deactivating.
+        var banAccount = Assert.IsType<EditableEmployeeAccount>(
+            (await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None)).Account);
+        Assert.False(banAccount.CanRevertService);
+
+        var switchWithGrant = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(banAccount, NewPassword) with { Role = AuthConstants.Warehouse, CanRevertService = true },
+            CancellationToken.None);
+        Assert.False(switchWithGrant.Succeeded);
+        Assert.Equal(ServiceErrorCode.ValidationError, switchWithGrant.ErrorCode);
+        Assert.Equal(nameof(EditEmployeeAccountRequest.CanRevertService), Assert.Single(switchWithGrant.FieldErrors).Field);
+
+        var deactivateWithGrant = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(banAccount) with { Status = EmployeeAccountRules.InactiveStatus, CanRevertService = true },
+            CancellationToken.None);
+        Assert.False(deactivateWithGrant.Succeeded);
+        Assert.Equal(ServiceErrorCode.ValidationError, deactivateWithGrant.ErrorCode);
+        Assert.Equal(nameof(EditEmployeeAccountRequest.CanRevertService), Assert.Single(deactivateWithGrant.FieldErrors).Field);
+
+        // 3. Active sales CAN be granted and revoked CanRevertService.
+        var granted = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(banAccount) with { CanRevertService = true }, CancellationToken.None);
+        Assert.True(granted.Succeeded);
+        Assert.True(await database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        var grantedAccount = Assert.IsType<EditableEmployeeAccount>(
+            (await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None)).Account);
+        var revoked = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(grantedAccount) with { CanRevertService = false }, CancellationToken.None);
+        Assert.True(revoked.Succeeded);
+        Assert.False(await database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        // 4. Already-resigned sales account cannot be granted CanRevertService.
+        var revokedAccount = Assert.IsType<EditableEmployeeAccount>(
+            (await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None)).Account);
+        Assert.True((await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(revokedAccount) with { Status = EmployeeAccountRules.InactiveStatus }, CancellationToken.None)).Succeeded);
+        var resignedAccount = Assert.IsType<EditableEmployeeAccount>(
+            (await service.GetForEditAsync(actor, "BAN_TEST", CancellationToken.None)).Account);
+        var resignedGrant = await service.EditAsync(actor, "BAN_TEST",
+            EditRequest(resignedAccount) with { CanRevertService = true }, CancellationToken.None);
+        Assert.False(resignedGrant.Succeeded);
+        Assert.Equal(ServiceErrorCode.ValidationError, resignedGrant.ErrorCode);
+        Assert.Equal(nameof(EditEmployeeAccountRequest.CanRevertService), Assert.Single(resignedGrant.FieldErrors).Field);
+        Assert.False(await database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+    }
+
+    [SqlServerFact]
+    public async Task CreateAsyncAndEditAsyncCheckAuthorizationBeforeValidatingPayload()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        var database = factory.Database;
+        var manager = await ActorAsync(database, "QL_TEST");
+        var service = Service(database);
+        var originalCount = await database.OpenContext().NguoiDungs.CountAsync();
+        var invalidCreate = new CreateEmployeeAccountRequest("", "   ", "invalid user!", AuthConstants.Manager, "123");
+        var invalidEdit = new EditEmployeeAccountRequest("   ", "invalid user!", AuthConstants.Manager, "Invalid", "abc", "123", true);
+
+        AccountAdminActor[] unauthorizedActors =
+        [
+            new(null, null),
+            await ActorAsync(database, "BAN_TEST"),
+            new("QL_TEST", "stale-password-version")
+        ];
+        foreach (var actor in unauthorizedActors)
+        {
+            var createResult = await service.CreateAsync(actor, invalidCreate, CancellationToken.None);
+            Assert.False(createResult.Succeeded);
+            Assert.Equal(ServiceErrorCode.Forbidden, createResult.ErrorCode);
+            Assert.Empty(createResult.FieldErrors);
+
+            var editResult = await service.EditAsync(actor, "", invalidEdit, CancellationToken.None);
+            Assert.False(editResult.Succeeded);
+            Assert.Equal(ServiceErrorCode.Forbidden, editResult.ErrorCode);
+            Assert.Empty(editResult.FieldErrors);
+        }
+
+        // Authorized manager with invalid payload still receives ValidationError.
+        var managerInvalid = await service.CreateAsync(manager, invalidCreate, CancellationToken.None);
+        Assert.False(managerInvalid.Succeeded);
+        Assert.Equal(ServiceErrorCode.ValidationError, managerInvalid.ErrorCode);
+        Assert.NotEmpty(managerInvalid.FieldErrors);
+
+        // Inactive manager with invalid payload receives Forbidden rather than ValidationError.
+        await database.OpenContext().NguoiDungs.Where(x => x.MaNV == "QL_TEST")
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.TinhTrang, EmployeeAccountRules.InactiveStatus));
+        var inactiveCreate = await service.CreateAsync(manager, invalidCreate, CancellationToken.None);
+        Assert.False(inactiveCreate.Succeeded);
+        Assert.Equal(ServiceErrorCode.Forbidden, inactiveCreate.ErrorCode);
+        Assert.Equal(originalCount, await database.OpenContext().NguoiDungs.CountAsync());
+    }
+
+    [Fact]
+    public void AllEmployeeAccountViewModelValidationAttributesDefineVietnameseErrorMessages()
+    {
+        foreach (var type in new[] { typeof(CreateEmployeeViewModel), typeof(EditEmployeeViewModel) })
+        {
+            foreach (var prop in type.GetProperties())
+            {
+                var attributes = prop.GetCustomAttributes(typeof(ValidationAttribute), inherit: true)
+                    .Cast<ValidationAttribute>()
+                    .Where(attr => attr is not DataTypeAttribute);
+                foreach (var attribute in attributes)
+                {
+                    var message = attribute.ErrorMessage;
+                    Assert.False(string.IsNullOrWhiteSpace(message),
+                        $"{type.Name}.{prop.Name} [{attribute.GetType().Name}] is missing ErrorMessage.");
+                    Assert.DoesNotContain("The field", message!, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
     }
 
     [SqlServerFact]

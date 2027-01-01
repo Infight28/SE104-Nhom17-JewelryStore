@@ -191,7 +191,7 @@ img { display: block; max-width: 100%; }
   margin-left: auto; font-size: 0.76rem; color: var(--gold-200);
   display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: lining-nums tabular-nums;
 }
-.studio-main { flex: 1; max-width: 1320px; width: 100%; margin: 0 auto; padding: 24px 24px 48px; }
+.studio-main { flex: 1; max-width: 1320px; width: 100%; min-width: 0; margin: 0 auto; padding: 24px 24px 48px; }
 
 /* ============================================================================
    PAGE HEADER, BUTTONS, BADGES, ALERTS
@@ -279,9 +279,10 @@ img { display: block; max-width: 100%; }
 .section-divider { border: none; border-top: 1px solid #f0e8da; margin: 18px 0; }
 .inset-band { background: #fbf8f1; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-top: 14px; }
 
-.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px 18px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 14px 18px; }
+.form-grid > div, .detail-meta > div, .form-group span, .form-group p { min-width: 0; overflow-wrap: anywhere; }
 .inline-add-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
   gap: 12px; align-items: end; margin-bottom: 16px; padding: 14px 16px;
   background: #fffdf9; border: 1px solid #f0e8da; border-radius: 12px;
 }
@@ -309,7 +310,7 @@ input.is-invalid, select.is-invalid { border-color: var(--ruby) !important; back
 }
 .filter-bar .form-group { margin-bottom: 0; min-width: 145px; }
 
-.table-wrap { width: 100%; overflow-x: auto; }
+.table-wrap { width: 100%; max-width: 100%; overflow-x: auto; }
 .table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
 .table th {
   background: #f8f4ec; color: var(--slate-700); font-size: 0.73rem; text-transform: uppercase;
@@ -599,8 +600,32 @@ dialog#product-3d-dialog::backdrop { background: rgba(11, 14, 22, 0.65); backdro
   html, body, .studio-app { background: #fff !important; color: #000 !important; font-size: 12px; min-height: 0; }
   .studio-main { max-width: 100%; padding: 0; margin: 0; }
   .card { box-shadow: none !important; border: none !important; background: #fff !important; padding: 0 !important; margin: 0 0 12px !important; }
+  .studio-main .revenue-summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   .table th { background: #eee !important; color: #000 !important; }
   .table tfoot th, .table tfoot td { background: #f5f5f5 !important; color: #000 !important; }
+  .studio-main .table td.money-nowrap,
+  .studio-main .table th.money-nowrap,
+  .studio-main .table td.text-right { white-space: nowrap !important; }
+  .studio-main .print-table { font-size: 7.5pt !important; table-layout: fixed !important; }
+  .studio-main .print-table th,
+  .studio-main .print-table td { padding: 4px 3px !important; }
+  .studio-main .print-table th:first-child:not([colspan]),
+  .studio-main .print-table td:first-child:not([colspan]) { width: 4% !important; }
+  .studio-main .print-table th:nth-child(2) { width: 13% !important; }
+  .studio-main .print-table th:nth-child(3) { width: 12% !important; }
+  .studio-main .print-table th:nth-child(4) { width: 12% !important; }
+  .studio-main .print-table th:nth-child(5) { width: 4% !important; }
+  .studio-main .print-table th:nth-child(6) { width: 12% !important; }
+  .studio-main .print-table th:nth-child(7) { width: 11.5% !important; }
+  .studio-main .print-table th:nth-child(8) { width: 11.5% !important; }
+  .studio-main .print-table th:nth-child(9) { width: 10.5% !important; }
+  .studio-main .print-table th:nth-child(10) { width: 9.5% !important; }
+  .studio-main .print-table td:not([colspan]):nth-child(3),
+  .studio-main .print-table td:not([colspan]):nth-child(4),
+  .studio-main .print-table td:not([colspan]):nth-child(6),
+  .studio-main .print-table td:not([colspan]):nth-child(7),
+  .studio-main .print-table td:not([colspan]):nth-child(8) { white-space: nowrap !important; text-align: right; }
+  .studio-main .print-table td[colspan] { white-space: normal !important; overflow-wrap: anywhere !important; text-align: left !important; }
   .signature-grid { page-break-inside: avoid; break-inside: avoid; }
   @page { size: A4 portrait; margin: 12mm; }
 }

@@ -221,7 +221,7 @@ public sealed class EmployeeAccountManagementTests
             AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, url, fields, url));
             var user = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
             Assert.Equal(granted, user.CoQuyenChuyenNguoc);
-            var checkbox = Regex.Match(await manager.GetStringAsync(url), @"<input\b[^>]*type=""checkbox""[^>]*>").Value;
+            var checkbox = Regex.Match(await manager.GetStringAsync(url), @"<input\b[^>]*type=""checkbox""[^>]*name=""CanRevertService""[^>]*>").Value;
             Assert.Contains("name=\"CanRevertService\"", checkbox);
             Assert.Equal(granted, checkbox.Contains("checked=\"checked\""));
             // Same cookie: with the right the request passes the permission check, without it access is denied.
@@ -244,6 +244,103 @@ public sealed class EmployeeAccountManagementTests
         Assert.Contains("vừa thay đổi", await AuthHttp.FormErrorAsync(await AuthHttp.PostFormAsync(manager, url, fields, url)));
         var user = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
         Assert.Equal("Nhân viên đã cập nhật", user.TenNV);
+    }
+
+    [SqlServerFact]
+    public async Task RoleSwitchAndDeactivationClearRevertRightAndWarehouseOrInactiveCannotBeGranted()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        using var manager = factory.CreateBrowser();
+        AuthHttp.AssertHomeRedirect(await AuthHttp.LoginAsync(manager, "QL_TEST"));
+
+        // Warehouse edit page renders disabled unchecked checkbox and rejects crafted CanRevertService=true POST.
+        const string khoUrl = "/AccountAdmin/Edit/KHO_TEST";
+        var khoCheckbox = Regex.Match(await manager.GetStringAsync(khoUrl), @"<input\b[^>]*type=""checkbox""[^>]*name=""CanRevertService""[^>]*>").Value;
+        Assert.Contains("name=\"CanRevertService\"", khoCheckbox);
+        Assert.Contains("disabled=\"disabled\"", khoCheckbox);
+        Assert.DoesNotContain("checked=\"checked\"", khoCheckbox);
+
+        var khoFields = await EditFields(manager, "KHO_TEST", "KHO_TEST", AuthConstants.Warehouse);
+        khoFields["CanRevertService"] = "true";
+        var khoRejected = await AuthHttp.PostFormAsync(manager, khoUrl, khoFields, khoUrl);
+        Assert.Contains("nhân viên bán hàng đang làm việc", await AuthHttp.FormErrorAsync(khoRejected));
+        Assert.False(await factory.Database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "KHO_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        // Grant revert right to active sales, then deactivate leaving CanRevertService=true -> auto-clears to false.
+        const string banUrl = "/AccountAdmin/Edit/BAN_TEST";
+        var grantFields = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+        grantFields["CanRevertService"] = "true";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, banUrl, grantFields, banUrl));
+        Assert.True(await factory.Database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        var deactivateFields = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales, EmployeeAccountRules.InactiveStatus);
+        deactivateFields["CanRevertService"] = "true";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, banUrl, deactivateFields, banUrl));
+        var deactivatedUser = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
+        Assert.Equal(EmployeeAccountRules.InactiveStatus, deactivatedUser.TinhTrang);
+        Assert.False(deactivatedUser.CoQuyenChuyenNguoc);
+
+        var usersHtml = WebUtility.HtmlDecode(await manager.GetStringAsync("/Account/Users"));
+        var banRow = Regex.Match(usersHtml, @"<tr\b[^>]*>(?:(?!</tr>).)*BAN_TEST.*?</tr>", RegexOptions.Singleline).Value;
+        Assert.Contains(EmployeeAccountRules.InactiveStatus, banRow);
+        Assert.Contains("<td>Không</td>", banRow);
+        Assert.DoesNotContain("<td>Có</td>", banRow);
+
+        // Already-resigned account cannot be granted CanRevertService via crafted POST.
+        var resignedGrant = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales, EmployeeAccountRules.InactiveStatus);
+        resignedGrant["CanRevertService"] = "true";
+        Assert.Contains("nhân viên bán hàng đang làm việc",
+            await AuthHttp.FormErrorAsync(await AuthHttp.PostFormAsync(manager, banUrl, resignedGrant, banUrl)));
+        Assert.False(await factory.Database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        // Reactivate sales, re-grant revert right, then switch role to warehouse leaving CanRevertService=true -> auto-clears.
+        var reactivateFields = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+        reactivateFields["NewPassword"] = NewPassword;
+        reactivateFields["ConfirmPassword"] = NewPassword;
+        reactivateFields["CanRevertService"] = "true";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, banUrl, reactivateFields, banUrl));
+        Assert.True(await factory.Database.OpenContext().NguoiDungs.AsNoTracking()
+            .Where(x => x.MaNV == "BAN_TEST").Select(x => x.CoQuyenChuyenNguoc).SingleAsync());
+
+        var switchFields = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Warehouse);
+        switchFields["NewPassword"] = "Staff-warehouse-2026!";
+        switchFields["ConfirmPassword"] = "Staff-warehouse-2026!";
+        switchFields["CanRevertService"] = "true";
+        AuthHttp.AssertRedirect(await AuthHttp.PostFormAsync(manager, banUrl, switchFields, banUrl));
+        var switchedUser = await factory.Database.OpenContext().NguoiDungs.AsNoTracking().SingleAsync(x => x.MaNV == "BAN_TEST");
+        Assert.Equal(AuthConstants.Warehouse, switchedUser.VaiTro);
+        Assert.False(switchedUser.CoQuyenChuyenNguoc);
+    }
+
+    [SqlServerFact]
+    public async Task InvalidEditVersionAndCanRevertValuesReturnVietnameseValidationErrors()
+    {
+        await using var factory = await AuthWebFactory.CreateAsync();
+        using var manager = factory.CreateBrowser();
+        AuthHttp.AssertHomeRedirect(await AuthHttp.LoginAsync(manager, "QL_TEST"));
+        const string url = "/AccountAdmin/Edit/BAN_TEST";
+
+        var badVersion = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+        badVersion["Version"] = "abc";
+        var badVersionError = await AuthHttp.FormErrorAsync(await AuthHttp.PostFormAsync(manager, url, badVersion, url));
+        Assert.Contains("Phiên bản dữ liệu không hợp lệ. Vui lòng tải lại trang.", badVersionError);
+        Assert.DoesNotContain("The field", badVersionError, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("minimum length", badVersionError, StringComparison.OrdinalIgnoreCase);
+
+        var emptyVersion = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+        emptyVersion["Version"] = "";
+        var emptyVersionError = await AuthHttp.FormErrorAsync(await AuthHttp.PostFormAsync(manager, url, emptyVersion, url));
+        Assert.Contains("Vui lòng mở lại trang sửa tài khoản.", emptyVersionError);
+        Assert.DoesNotContain("The ", emptyVersionError, StringComparison.OrdinalIgnoreCase);
+
+        var invalidBool = await EditFields(manager, "BAN_TEST", "BAN_TEST", AuthConstants.Sales);
+        invalidBool["CanRevertService"] = "notabool";
+        var invalidBoolError = await AuthHttp.FormErrorAsync(await AuthHttp.PostFormAsync(manager, url, invalidBool, url));
+        Assert.Contains("Giá trị quyền chuyển ngược không hợp lệ.", invalidBoolError);
+        Assert.DoesNotContain("not valid", invalidBoolError, StringComparison.OrdinalIgnoreCase);
     }
 
     private static Dictionary<string, string> NewEmployee(string id = "NV_NEW", string username = "new_staff", string role = AuthConstants.Sales) => new()

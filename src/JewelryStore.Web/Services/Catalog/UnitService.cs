@@ -22,11 +22,13 @@ public sealed class UnitService : IUnitService
 {
     private readonly ApplicationDbContext _db;
     private readonly ICurrentUserAccessor _currentUser;
+    private readonly IClock _clock;
 
     public UnitService(ApplicationDbContext db, ICurrentUserAccessor currentUser, IClock clock)
     {
         _db = db;
         _currentUser = currentUser;
+        _clock = clock;
     }
 
     private IQueryable<UnitDto> Query(string? id = null) => _db.DonViTinhs.AsNoTracking()
@@ -90,7 +92,8 @@ public sealed class UnitService : IUnitService
 
     public async Task<ServiceResult<UnitDto>> UpdateAsync(string id, UpdateUnitRequest request, CancellationToken cancellationToken = default)
     {
-        var authorization = await CatalogGuards.AuthorizeWriteAsync(_db, _currentUser.GetCurrentUser(), cancellationToken);
+        var actor = _currentUser.GetCurrentUser();
+        var authorization = await CatalogGuards.AuthorizeWriteAsync(_db, actor, cancellationToken);
         if (!authorization.Succeeded)
             return ServiceResult<UnitDto>.Fail(authorization.ErrorCode, authorization.Errors.ToArray());
 
@@ -98,38 +101,74 @@ public sealed class UnitService : IUnitService
         if (name.Length is 0 or > 50)
             return ServiceResult<UnitDto>.Validation("Tên đơn vị tính phải có từ 1 đến 50 ký tự.");
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-        var entity = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == id.Trim(), cancellationToken);
-        if (entity is null)
-            return ServiceResult<UnitDto>.NotFound("Không tìm thấy đơn vị tính.");
-
-        if (await _db.DonViTinhs.AnyAsync(x => x.MaDVT != entity.MaDVT && x.TenDVT.ToLower() == name.ToLower(), cancellationToken))
-            return ServiceResult<UnitDto>.Conflict("Tên đơn vị tính đã tồn tại.");
-
-        if (entity.ChoPhepSoLe != request.AllowDecimal)
+        try
         {
-            var products = _db.SanPhams.Where(p => p.LoaiSanPham.MaDVT == entity.MaDVT);
-            if (await CatalogGuards.HasProductReferencesAsync(_db, products.Select(p => p.MaSP), cancellationToken))
-                return ServiceResult<UnitDto>.Conflict("Đơn vị tính đã được dùng trong chứng từ hoặc báo cáo; không được đổi quy tắc số lượng.");
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var entity = await _db.DonViTinhs.FirstOrDefaultAsync(x => x.MaDVT == id.Trim(), cancellationToken);
+            if (entity is null)
+                return ServiceResult<UnitDto>.NotFound("Không tìm thấy đơn vị tính.");
 
-            if (!request.AllowDecimal)
+            if (await _db.DonViTinhs.AnyAsync(x => x.MaDVT != entity.MaDVT && x.TenDVT.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<UnitDto>.Conflict("Tên đơn vị tính đã tồn tại.");
+
+            if (entity.ChoPhepSoLe != request.AllowDecimal)
             {
-                var stocks = await products.Select(p => p.SoLuongTon).ToListAsync(cancellationToken);
-                if (stocks.Any(x => decimal.Truncate(x) != x))
-                    return ServiceResult<UnitDto>.Conflict("Không thể chuyển sang số nguyên khi còn sản phẩm có tồn lẻ.");
-            }
-        }
+                var products = _db.SanPhams.Where(p => p.LoaiSanPham.MaDVT == entity.MaDVT);
+                if (await CatalogGuards.HasUnitRuleReferencesAsync(_db, products.Select(p => p.MaSP), cancellationToken)
+                    || await products.AnyAsync(p => p.SoLuongTon != 0m, cancellationToken))
+                    return ServiceResult<UnitDto>.Conflict("Đơn vị tính đã được dùng trong chứng từ hoặc báo cáo; không được đổi quy tắc số lượng.");
 
-        var inUse = await _db.LoaiSanPhams.AnyAsync(x => x.MaDVT == entity.MaDVT, cancellationToken);
-        entity.TenDVT = name;
-        entity.ChoPhepSoLe = request.AllowDecimal;
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        if (!saved.Succeeded)
-            return ServiceResult<UnitDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
-        await transaction.CommitAsync(cancellationToken);
-        return ServiceResult<UnitDto>.Ok(
-            new UnitDto(entity.MaDVT, entity.MaDVT, name, entity.ChoPhepSoLe, inUse),
-            "Cập nhật đơn vị tính thành công.");
+                if (!request.AllowDecimal)
+                {
+                    var stocks = await products.Select(p => p.SoLuongTon).ToListAsync(cancellationToken);
+                    if (stocks.Any(x => decimal.Truncate(x) != x))
+                        return ServiceResult<UnitDto>.Conflict("Không thể chuyển sang số nguyên khi còn sản phẩm có tồn lẻ.");
+                }
+            }
+
+            var now = BackendRules.VietnamNow(_clock);
+            if (!string.Equals(entity.TenDVT, name, StringComparison.Ordinal))
+            {
+                _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+                {
+                    LoaiQuyDinh = "TenDVT",
+                    MaDoiTuong = entity.MaDVT,
+                    GiaTriCu = entity.TenDVT,
+                    GiaTriMoi = name,
+                    ThoiDiemCapNhat = now,
+                    MaNV_CapNhat = actor.UserId
+                });
+            }
+
+            if (entity.ChoPhepSoLe != request.AllowDecimal)
+            {
+                _db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+                {
+                    LoaiQuyDinh = "ChoPhepSoLe",
+                    MaDoiTuong = entity.MaDVT,
+                    GiaTriCu = entity.ChoPhepSoLe ? "true" : "false",
+                    GiaTriMoi = request.AllowDecimal ? "true" : "false",
+                    ThoiDiemCapNhat = now,
+                    MaNV_CapNhat = actor.UserId
+                });
+            }
+
+            var inUse = await _db.LoaiSanPhams.AnyAsync(x => x.MaDVT == entity.MaDVT, cancellationToken);
+            entity.TenDVT = name;
+            entity.ChoPhepSoLe = request.AllowDecimal;
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<UnitDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<UnitDto>.Ok(
+                new UnitDto(entity.MaDVT, entity.MaDVT, name, entity.ChoPhepSoLe, inUse),
+                "Cập nhật đơn vị tính thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<UnitDto>();
+        }
     }
 
     public async Task<ServiceResult> DeleteAsync(string id, CancellationToken cancellationToken = default)
@@ -170,6 +209,27 @@ internal static class CatalogGuards
         || await db.CtPhieuKiemKes.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken)
         || await db.BaoCaoTonKhoThangs.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken);
 
+    public static async Task<bool> HasUnitRuleReferencesAsync(
+        ApplicationDbContext db, IQueryable<string> productIds, CancellationToken cancellationToken) =>
+        await db.CtPhieuMuaHangs.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken)
+        || await db.CtPhieuBanHangs.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken)
+        || await db.CtPhieuKiemKes.AnyAsync(x => productIds.Contains(x.MaSP), cancellationToken)
+        || await db.BaoCaoTonKhoThangs.AnyAsync(
+            x => productIds.Contains(x.MaSP)
+                 && (x.TonDau != 0m || x.SoLuongMua != 0m || x.SoLuongBan != 0m || x.TonCuoi != 0m),
+            cancellationToken);
+
+    public static async Task<bool> HasPurchasePriceLockAsync(
+        ApplicationDbContext db, string productId, decimal currentStock, CancellationToken cancellationToken) =>
+        currentStock > 0m
+        || await db.CtPhieuMuaHangs.AnyAsync(
+            x => x.MaSP == productId && x.PhieuMuaHang.TrangThaiXuLy == "Đã duyệt", cancellationToken)
+        || await db.CtPhieuBanHangs.AnyAsync(x => x.MaSP == productId, cancellationToken)
+        || await db.BaoCaoTonKhoThangs.AnyAsync(
+            x => x.MaSP == productId
+                 && (x.TonDau != 0m || x.SoLuongMua != 0m || x.SoLuongBan != 0m || x.TonCuoi != 0m),
+            cancellationToken);
+
     public static bool IsMoneyInRange(decimal value) => value >= 0m && value <= ValidationHelpers.MaxMoney;
 
     public static async Task<ServiceResult> AcquireCreateLockAsync(
@@ -188,6 +248,9 @@ internal static class CatalogGuards
             ? ServiceResult.Ok()
             : ServiceResult.Conflict("Hệ thống đang xử lý thao tác tạo danh mục khác. Vui lòng thử lại.");
     }
+
+    public static bool IsRenamed(string currentName, string newName) =>
+        !string.Equals(currentName.Trim(), newName, StringComparison.OrdinalIgnoreCase);
 
     public static ServiceResult<T> WriteConflict<T>() =>
         ServiceResult<T>.Conflict("Dữ liệu đã thay đổi hoặc đang được sử dụng. Vui lòng tải lại và thử lại.");

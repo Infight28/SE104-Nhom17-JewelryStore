@@ -22,25 +22,36 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
 {
     private const decimal MaxMoney = 99999999999999999.99m;
     private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-    private bool IsSales => User.IsInRole(AuthConstants.Sales);
+    private bool CanWrite => User.HasRight(StoreRights.Service);
     private string ActorId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
     private string Today => clock.Today.ToString("yyyy-MM-dd", Invariant);
 
     [HttpGet("")]
-    public Task<IActionResult> Index([FromQuery] ServiceOrderFilterRequest filter, CancellationToken ct) =>
-        ListPage(filter, false, null, ct);
+    public Task<IActionResult> Index([FromQuery] string? query, [FromQuery] string? progressStatus,
+        [FromQuery] string? fromDate, [FromQuery] string? toDate, CancellationToken ct) =>
+        ListPage(query, progressStatus, fromDate, toDate, false, null, ct);
 
     [HttpGet("status")]
-    public Task<IActionResult> StatusBoard([FromQuery] ServiceOrderFilterRequest filter,
-        [FromQuery] string? lineStatus, CancellationToken ct) => ListPage(filter, true, lineStatus, ct);
+    public Task<IActionResult> StatusBoard([FromQuery] string? query, [FromQuery] string? progressStatus,
+        [FromQuery] string? fromDate, [FromQuery] string? toDate,
+        [FromQuery] string? lineStatus, CancellationToken ct) =>
+        ListPage(query, progressStatus, fromDate, toDate, true, lineStatus, ct);
 
-    private async Task<IActionResult> ListPage(ServiceOrderFilterRequest filter, bool statusBoard, string? lineStatus, CancellationToken ct)
+    private async Task<IActionResult> ListPage(string? query, string? progressStatus, string? fromDate,
+        string? toDate, bool statusBoard, string? lineStatus, CancellationToken ct)
     {
         IReadOnlyList<ServiceOrderDto> rows = [];
+        var parsedFrom = ParseFilterDate(fromDate, "Từ ngày không hợp lệ.");
+        var parsedTo = ParseFilterDate(toDate, "Đến ngày không hợp lệ.");
+        var filter = new ServiceOrderFilterRequest
+        {
+            Query = string.IsNullOrWhiteSpace(query) ? null : query.Trim(),
+            ProgressStatus = string.IsNullOrWhiteSpace(progressStatus) ? null : progressStatus.Trim(),
+            FromDate = parsedFrom,
+            ToDate = parsedTo
+        };
         if (!string.IsNullOrWhiteSpace(lineStatus) && lineStatus is not ("Chưa giao" or "Đã giao"))
             ModelState.AddModelError("", "Tình trạng dòng dịch vụ không hợp lệ.");
-        if (filter.FromDate is { Year: < 2000 or > 2100 } || filter.ToDate is { Year: < 2000 or > 2100 })
-            ModelState.AddModelError("", "Ngày tra cứu phải thuộc giai đoạn 2000–2100.");
         if (ModelState.IsValid)
         {
             // The backend searches the actual receipt number, name and stored phone.
@@ -52,7 +63,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         return View("Index", new ServiceVoucherListPage(filter, rows, statusBoard, lineStatus));
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpGet("create")]
     public async Task<IActionResult> Create(CancellationToken ct)
     {
@@ -67,7 +78,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         }, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("create")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind(Prefix = "Input")] ServiceVoucherInput input, CancellationToken ct)
@@ -77,7 +88,8 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             ModelState.AddModelError("", "Mã phiếu dịch vụ không hợp lệ. Hãy mở biểu mẫu mới.");
         if (!ValidationHelpers.IsVoucherCodeValid(input.InitialPaymentCode, "TD"))
             ModelState.AddModelError("", "Mã thu trả trước không hợp lệ. Hãy mở biểu mẫu mới.");
-        if (string.IsNullOrWhiteSpace(input.CustomerName) || input.CustomerName.Trim().Length > 100)
+        var customerName = NormalizeOptionalText(input.CustomerName);
+        if (customerName is null || customerName.Length > 100)
             ModelState.AddModelError("", "Tên khách hàng phải có nội dung, tối đa 100 ký tự.");
         if (!ValidationHelpers.IsValidVietnamPhone(input.CustomerPhone, required: true))
             ModelState.AddModelError("", "Số điện thoại khách hàng không hợp lệ.");
@@ -88,7 +100,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             var r = await orders.CreateAsync(new CreateServiceOrderRequest
             {
                 VoucherCode = input.VoucherCode!, InitialPaymentCode = input.InitialPaymentCode,
-                VoucherDate = date, CustomerName = input.CustomerName!, CustomerPhone = input.CustomerPhone!,
+                VoucherDate = date, CustomerName = customerName!, CustomerPhone = input.CustomerPhone!,
                 PaymentMethod = input.PaymentMethod!, Lines = lines
             }, ct);
             if (r.Succeeded && r.Data is not null)
@@ -107,7 +119,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
     public Task<IActionResult> Details([FromRoute] string code, CancellationToken ct) =>
         DetailPage(code, null, ct);
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/collect")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Collect([FromRoute] string code,
@@ -119,14 +131,15 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         if (!TryMoney(input.Amount, out var amount) || amount <= 0m)
             ModelState.AddModelError("", "Số tiền thu phải dương, tối đa hai chữ số thập phân. Ví dụ: 100000 hoặc 100.000.");
         if (!ValidMethod(input.PaymentMethod)) ModelState.AddModelError("", "Phương thức thanh toán không hợp lệ.");
-        if (input.Note?.Length > 255) ModelState.AddModelError("", "Ghi chú thu tiền tối đa 255 ký tự.");
+        var note = NormalizeOptionalText(input.Note);
+        if (note?.Length > 255) ModelState.AddModelError("", "Ghi chú thu tiền tối đa 255 ký tự.");
         if (ModelState.IsValid)
         {
             // Route is authoritative. No client-supplied total, remaining balance or actor is used.
             var r = await payments.CollectPaymentAsync(new CollectServicePaymentRequest
             {
                 PaymentCode = input.PaymentCode!, ServiceVoucherId = code, PaymentDate = date,
-                Amount = amount, PaymentMethod = input.PaymentMethod!, Note = input.Note
+                Amount = amount, PaymentMethod = input.PaymentMethod!, Note = note
             }, ct);
             if (r.Succeeded)
             {
@@ -141,39 +154,50 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         return await DetailPage(code, input, ct);
     }
 
-    [Authorize(Roles = AuthConstants.Sales)]
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/lines/{lineId:long}/deliver")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Deliver([FromRoute] string code, [FromRoute] long lineId,
         [FromForm] string? note, CancellationToken ct)
     {
-        if (!ModelState.IsValid || note?.Length > 500)
+        var normalizedNote = NormalizeOptionalText(note);
+        if (!ModelState.IsValid || normalizedNote?.Length > 500)
         {
             TempData["Error"] = "Ghi chú tối đa 500 ký tự.";
             return RedirectToAction(nameof(Details), new { code });
         }
-        var r = await orders.DeliverLineAsync(code, lineId, new DeliverServiceLineRequest { Note = note }, ct);
+        var r = await orders.DeliverLineAsync(code, lineId, new DeliverServiceLineRequest { Note = normalizedNote }, ct);
         return StatusResult(code, r);
     }
 
-    // Reversal is a separate existing per-account right, not a blanket manager or sales permission.
+    // Reversal is a per-account right restricted strictly to active sales staff.
+    [RequireRight(StoreRights.Service)]
     [HttpPost("{code}/lines/{lineId:long}/revert")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Revert([FromRoute] string code, [FromRoute] long lineId,
         [FromForm] string? reason, [FromForm] string? note, CancellationToken ct)
     {
         if (!await HasRevertRight(ct)) return Forbid();
-        if (!ModelState.IsValid || string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500 || note?.Length > 500)
+        var normalizedReason = NormalizeOptionalText(reason);
+        var normalizedNote = NormalizeOptionalText(note);
+        if (!ModelState.IsValid || normalizedReason is null || normalizedReason.Length > 500 || normalizedNote?.Length > 500)
         {
             TempData["Error"] = "Phải nhập lý do chuyển ngược, tối đa 500 ký tự; ghi chú tối đa 500 ký tự.";
             return RedirectToAction(nameof(Details), new { code });
         }
-        var r = await orders.RevertLineStatusAsync(code, lineId, new RevertServiceLineRequest { Reason = reason, Note = note }, ct);
+        var r = await orders.RevertLineStatusAsync(code, lineId,
+            new RevertServiceLineRequest { Reason = normalizedReason, Note = normalizedNote }, ct);
         return StatusResult(code, r);
     }
 
-    private Task<bool> HasRevertRight(CancellationToken ct) => db.NguoiDungs.AsNoTracking()
-        .AnyAsync(x => x.MaNV == ActorId && x.TinhTrang == AuthConstants.ActiveStatus && x.CoQuyenChuyenNguoc, ct);
+    private Task<bool> HasRevertRight(CancellationToken ct) =>
+        !CanWrite
+            ? Task.FromResult(false)
+            : db.NguoiDungs.AsNoTracking().AnyAsync(x =>
+                x.MaNV == ActorId
+                && x.VaiTro == AuthConstants.Sales
+                && x.TinhTrang == AuthConstants.ActiveStatus
+                && x.CoQuyenChuyenNguoc, ct);
 
     private async Task<IActionResult> DetailPage(string code, ServiceCollectInput? payment, CancellationToken ct)
     {
@@ -185,7 +209,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
         // sum from the receipt list consistently with its own balance, without writing anything.
         var current = order.Data with { TotalCollected = receipts.Data.Sum(x => x.Amount) };
         var open = !await periodLock.IsDateLockedAsync(clock.Today, ct);
-        var canCollect = IsSales && open && current.TotalRemaining > 0m;
+        var canCollect = CanWrite && open && current.TotalRemaining > 0m;
         if (payment is null)
         {
             payment = new ServiceCollectInput { PaymentDate = Today };
@@ -197,7 +221,7 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             }
         }
         return View("Details", new ServiceVoucherDetailPage(current, receipts.Data, payment,
-            canCollect, IsSales && open, open && await HasRevertRight(ct), open, Today));
+            canCollect, CanWrite && open, open && await HasRevertRight(ct), open, Today));
     }
 
     private async Task<IActionResult> Editor(ServiceVoucherInput input, CancellationToken ct)
@@ -241,17 +265,29 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             if (!TryMoney(l.PrepaidAmount, out var prepaid)) ModelState.AddModelError("", label + "Tiền trả trước không hợp lệ.");
             var delivery = ParseDate(l.DeliveryDate, label + "Ngày giao dự kiến");
             if (delivery.HasValue && delivery.Value < clock.Today) ModelState.AddModelError("", label + "Ngày giao không được trước ngày lập.");
-            var hasDescription = !string.IsNullOrWhiteSpace(l.ItemDescription);
-            var hasCondition = !string.IsNullOrWhiteSpace(l.IntakeCondition);
+            var description = NormalizeOptionalText(l.ItemDescription);
+            var condition = NormalizeOptionalText(l.IntakeCondition);
+            var note = NormalizeOptionalText(l.Note);
+            var hasDescription = description is not null;
+            var hasCondition = condition is not null;
             if (hasDescription != hasCondition || (hasDescription && qty != 1))
                 ModelState.AddModelError("", label + "Khi nhận giữ món đồ, số lượng phải bằng 1 và phải ghi cả mô tả lẫn tình trạng tiếp nhận.");
-            if (l.ItemDescription?.Length > 500 || l.IntakeCondition?.Length > 500 || l.Note?.Length > 500)
+            if (description?.Length > 500 || condition?.Length > 500 || note?.Length > 500)
                 ModelState.AddModelError("", label + "Mô tả, tình trạng tiếp nhận và ghi chú tối đa 500 ký tự mỗi trường.");
             result.Add(new ServiceOrderLineRequest { ServiceTypeId = id, ExtraCost = extra, Quantity = qty,
-                PrepaidAmount = prepaid, DeliveryDate = delivery ?? default, ItemDescription = l.ItemDescription,
-                IntakeCondition = l.IntakeCondition, Note = l.Note });
+                PrepaidAmount = prepaid, DeliveryDate = delivery ?? default, ItemDescription = description,
+                IntakeCondition = condition, Note = note });
         }
         return result;
+    }
+
+    private DateOnly? ParseFilterDate(string? value, string errorMessage)
+    {
+        var text = (value ?? string.Empty).Trim();
+        if (text.Length == 0) return null;
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", Invariant, DateTimeStyles.None, out var d) && d.Year is >= 2000 and <= 2100)
+            return d;
+        ModelState.AddModelError("", errorMessage); return null;
     }
 
     private DateOnly? ParseDate(string? value, string label)
@@ -260,6 +296,10 @@ public sealed class ServicePagesController(IServiceOrderService orders, IService
             return d;
         ModelState.AddModelError("", label + " không hợp lệ."); return null;
     }
+
+    private static string? NormalizeOptionalText(string? value) => string.IsNullOrWhiteSpace(value)
+        ? null
+        : value.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
 
     private static bool TryMoney(string? value, out decimal amount) => TypedNumber.TryParse(value, 2, MaxMoney, out amount);
 

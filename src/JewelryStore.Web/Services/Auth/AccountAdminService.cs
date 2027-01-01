@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace JewelryStore.Web.Services.Auth;
 
-public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher<NguoiDung> hasher)
+public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher<NguoiDung> hasher, IClock? clock = null)
     : IAccountAdminService
 {
     public async Task<AccountAdminResult> GetForEditAsync(AccountAdminActor actor, string id, CancellationToken ct)
@@ -19,32 +19,40 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
         if (string.IsNullOrWhiteSpace(id)) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
 
-        var user = await db.NguoiDungs.AsNoTracking().SingleOrDefaultAsync(x => x.MaNV == id, ct);
+        var user = await db.NguoiDungs.AsNoTracking().Include(x => x.Quyens).SingleOrDefaultAsync(x => x.MaNV == id, ct);
         if (user is null) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
         if (!EmployeeAccountRules.IsEmployeeRole(user.VaiTro))
             return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
 
         return AccountAdminResult.Ok(new EditableEmployeeAccount(
             user.MaNV, user.TenNV, user.TenDangNhap, user.VaiTro, user.TinhTrang,
-            EmployeeAccountRules.EditVersion(user), user.CoQuyenChuyenNguoc));
+            EmployeeAccountRules.EditVersion(user), user.CoQuyenChuyenNguoc, StoreRights.EffectiveFor(user)));
     }
 
     public async Task<AccountAdminResult> CreateAsync(
         AccountAdminActor actor, CreateEmployeeAccountRequest request, CancellationToken ct)
     {
-        var errors = EmployeeAccountRules.Validate(request).ToList();
-        if (errors.Count > 0) return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
-
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (!await ManagerStillAuthorizedAsync(actor, ct))
                 return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
+
+            var errors = EmployeeAccountRules.Validate(request).ToList();
+            if (errors.Count > 0)
+                return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
+
             if (await db.NguoiDungs.AnyAsync(x => x.MaNV == request.EmployeeId, ct))
                 errors.Add(new(nameof(request.EmployeeId), "Mã nhân viên đã tồn tại (kể cả tài khoản đã nghỉ việc)."));
             if (await db.NguoiDungs.AnyAsync(x => x.TenDangNhap == request.Username, ct))
                 errors.Add(new(nameof(request.Username), "Tên đăng nhập đã tồn tại."));
-            if (errors.Count > 0) return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
+            var defaults = StoreRights.DefaultsFor(request.Role);
+            var rights = request.Rights is null ? defaults : request.Rights.ToHashSet();
+            if (request.CanRevertService && !(EmployeeAccountRules.CanHoldRevertRight(request.Role, AuthConstants.ActiveStatus)
+                    && rights.Contains(StoreRights.Service)))
+                errors.Add(new(nameof(request.CanRevertService), RevertNotAllowed));
+            if (errors.Count > 0)
+                return AccountAdminResult.Fail(ServiceErrorCode.ValidationError, errors.ToArray());
 
             var user = new NguoiDung
             {
@@ -53,10 +61,12 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
                 TenDangNhap = request.Username,
                 VaiTro = request.Role,
                 TinhTrang = AuthConstants.ActiveStatus,
-                CoQuyenChuyenNguoc = false
+                CoQuyenChuyenNguoc = request.CanRevertService
             };
             user.MatKhau = hasher.HashPassword(user, request.Password);
+            StoreRights.Assign(user, rights);
             db.NguoiDungs.Add(user);
+            LogRights(actor, user.MaNV, defaults, rights);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return AccountAdminResult.Ok();
@@ -73,13 +83,13 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
     public async Task<AccountAdminResult> EditAsync(
         AccountAdminActor actor, string id, EditEmployeeAccountRequest request, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(id)) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             if (!await ManagerStillAuthorizedAsync(actor, ct))
                 return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
-            var user = await db.NguoiDungs.SingleOrDefaultAsync(x => x.MaNV == id, ct);
+            if (string.IsNullOrWhiteSpace(id)) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
+            var user = await db.NguoiDungs.Include(x => x.Quyens).SingleOrDefaultAsync(x => x.MaNV == id, ct);
             if (user is null) return AccountAdminResult.Fail(ServiceErrorCode.NotFound);
             if (!EmployeeAccountRules.IsEmployeeRole(user.VaiTro))
                 return AccountAdminResult.Fail(ServiceErrorCode.Forbidden);
@@ -97,6 +107,17 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
                 errors.Add(new(nameof(request.NewPassword), "Cần đặt mật khẩu mới khi đổi vai trò hoặc kích hoạt lại tài khoản."));
             if (!becomingActive && request.NewPassword is not null)
                 errors.Add(new(nameof(request.NewPassword), "Chỉ đặt mật khẩu mới cho tài khoản đang làm việc."));
+
+            var currentRights = StoreRights.EffectiveFor(user);
+            var rights = request.Rights is not null ? request.Rights.ToHashSet()
+                : roleChanged ? StoreRights.DefaultsFor(request.Role) : currentRights;
+            var canHoldRevert = EmployeeAccountRules.CanHoldRevertRight(request.Role, request.Status)
+                && rights.Contains(StoreRights.Service);
+            var wasEligibleWithRevert = user.CoQuyenChuyenNguoc
+                && EmployeeAccountRules.CanHoldRevertRight(user.VaiTro, user.TinhTrang);
+            if (!canHoldRevert && request.CanRevertService && !wasEligibleWithRevert)
+                errors.Add(new(nameof(request.CanRevertService), RevertNotAllowed));
+
             if (errors.Count > 0)
                 return AccountAdminResult.Fail(stale ? ServiceErrorCode.Conflict : ServiceErrorCode.ValidationError, errors.ToArray());
 
@@ -104,7 +125,9 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             user.TenDangNhap = request.Username;
             user.VaiTro = request.Role;
             user.TinhTrang = request.Status;
-            user.CoQuyenChuyenNguoc = request.CanRevertService;
+            user.CoQuyenChuyenNguoc = canHoldRevert && request.CanRevertService;
+            StoreRights.Assign(user, rights);
+            LogRights(actor, user.MaNV, currentRights, rights);
             if (wasActive && !becomingActive)
             {
                 // Rotate to an unknown password so cookies issued before deactivation can never revive.
@@ -125,6 +148,21 @@ public sealed class AccountAdminService(ApplicationDbContext db, IPasswordHasher
             return AccountAdminResult.Fail(ServiceErrorCode.Conflict,
                 new AccountAdminFieldError(string.Empty, "Tài khoản vừa thay đổi hoặc tên đăng nhập bị trùng. Hãy mở lại trang và thử lại."));
         }
+    }
+
+    private const string RevertNotAllowed =
+        "Chỉ nhân viên bán hàng đang làm việc và có quyền lập phiếu dịch vụ mới được cấp quyền chuyển ngược tình trạng dịch vụ.";
+
+    // Lưu ai đổi quyền của nhân viên nào, lúc nào, từ quyền gì sang quyền gì.
+    private void LogRights(AccountAdminActor actor, string employeeId, IReadOnlySet<string> before, IReadOnlySet<string> after)
+    {
+        if (before.SetEquals(after)) return;
+        db.NhatKyThayDoiQuyDinhs.Add(new NhatKyThayDoiQuyDinh
+        {
+            LoaiQuyDinh = "PHAN_QUYEN", MaDoiTuong = employeeId,
+            GiaTriCu = StoreRights.Describe(before), GiaTriMoi = StoreRights.Describe(after),
+            ThoiDiemCapNhat = BackendRules.VietnamNow(clock ?? new SystemClock()), MaNV_CapNhat = actor.EmployeeId!
+        });
     }
 
     private async Task<bool> ManagerStillAuthorizedAsync(AccountAdminActor actor, CancellationToken ct)

@@ -21,7 +21,10 @@
             <div class="form-group"><label for="q">Từ khóa</label><input id="q" name="q" value="@Model.Query" placeholder="@(Model.IsPurchase ? "Mã phiếu, nhà cung cấp, SĐT, người lập" : "Mã phiếu, tên khách hàng")" /></div>
             <div class="form-group"><label for="from">Từ ngày</label><input id="from" name="from" type="date" min="2000-01-01" max="2100-12-31" value="@Model.FromDate" /></div>
             <div class="form-group"><label for="to">Đến ngày</label><input id="to" name="to" type="date" min="2000-01-01" max="2100-12-31" value="@Model.ToDate" /></div>
-            <div class="form-group"><label for="minimumTotal">Tổng tiền tối thiểu (đ)</label><input id="minimumTotal" name="minimumTotal" type="text" inputmode="decimal" value="@Model.MinimumTotal" /></div>
+            @if (!Model.HideCost)
+            {
+                <div class="form-group"><label for="minimumTotal">Tổng tiền tối thiểu (đ)</label><input id="minimumTotal" name="minimumTotal" type="text" inputmode="decimal" value="@Model.MinimumTotal" /></div>
+            }
             @if (Model.IsPurchase)
             {
                 <div class="form-group"><label for="supplierId">Mã nhà cung cấp</label><input id="supplierId" name="supplierId" value="@Model.SupplierId" maxlength="20" /></div>
@@ -38,14 +41,14 @@
 <section class="card">
     <h2 class="card-title">Kết quả tra cứu (@(Model.IsPurchase ? Model.Purchases.Count : Model.Sales.Count) phiếu)</h2>
     <div class="table-wrap"><table class="table">
-        <thead><tr><th>STT</th><th>Số phiếu</th><th>Ngày lập</th>@if (Model.IsPurchase) { <th>Mã NCC</th><th>Nhà cung cấp</th> } else { <th>Khách hàng</th> }<th class="text-right">Tổng tiền (đ)</th><th>@(Model.IsPurchase ? "Trạng thái" : "Thanh toán")</th><th>Chi tiết</th></tr></thead>
+        <thead><tr><th>STT</th><th>Số phiếu</th><th>Ngày lập</th>@if (Model.IsPurchase) { <th>Mã NCC</th><th>Nhà cung cấp</th> } else { <th>Khách hàng</th> }@if (!Model.HideCost) { <th class="text-right">Tổng tiền (đ)</th> }<th>@(Model.IsPurchase ? "Trạng thái" : "Thanh toán")</th><th>Chi tiết</th></tr></thead>
         <tbody>
         @if (Model.IsPurchase)
         {
             for (var i = 0; i < Model.Purchases.Count; i++)
             {
                 var v = Model.Purchases[i];
-                <tr><td>@(i + 1)</td><td class="code-mono">@v.VoucherCode</td><td>@v.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</td><td>@v.SupplierId</td><td>@v.SupplierName</td><td class="text-right">@Money(v.TotalAmount)</td><td>@v.Status</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-kind="@Model.Kind" asp-route-code="@v.VoucherCode">Xem phiếu</a></td></tr>
+                <tr><td>@(i + 1)</td><td class="code-mono">@v.VoucherCode</td><td>@v.ReceiptDate.ToString("dd/MM/yyyy HH:mm")</td><td>@v.SupplierId</td><td>@v.SupplierName</td>@if (!Model.HideCost) { <td class="text-right">@Money(v.TotalAmount)</td> }<td>@v.Status</td><td><a class="btn btn-outline btn-sm" asp-action="Details" asp-route-kind="@Model.Kind" asp-route-code="@v.VoucherCode">Xem phiếu</a></td></tr>
             }
         }
         else

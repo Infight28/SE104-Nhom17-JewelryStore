@@ -33,3 +33,6 @@ Thumbs.db
 __pycache__/
 *.py[cod]
 .venv/
+
+# Gói đưa lên hosting (scripts/BuildHostingPackage.ps1)
+deploy-output/

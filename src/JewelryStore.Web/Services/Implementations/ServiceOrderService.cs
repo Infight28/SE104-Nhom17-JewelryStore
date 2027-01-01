@@ -3,6 +3,7 @@ using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.DTOs.Services;
 using JewelryStore.Web.Models.Entities;
+using JewelryStore.Web.Services.Auth;
 using JewelryStore.Web.Services.Common;
 using JewelryStore.Web.Services.Contracts;
 using Microsoft.EntityFrameworkCore;
@@ -34,8 +35,7 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
         if (!string.IsNullOrWhiteSpace(filter?.Query))
         {
             var term = filter.Query.Trim();
-            // Có chữ thì là mã phiếu hoặc tên, không lấy phần số của nó để so với số điện thoại.
-            var phone = term.Any(char.IsLetter) ? "" : ValidationHelpers.NormalizePhone(term);
+            var phone = ValidationHelpers.PhoneSearchDigits(term);
             query = query.Where(x => x.SoPhieuDV.Contains(term) || x.TenKhachHang.Contains(term) || (phone != "" && x.SoDienThoai.Contains(phone)));
         }
         if (filter?.ProgressStatus == ServiceOrderRules.Completed)
@@ -72,7 +72,8 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
             return Task.FromResult(ServiceResult<ServiceOrderDto>.Validation("Mã phiếu dịch vụ không hợp lệ; lấy mã mới và giữ nguyên mã khi gửi lại yêu cầu."));
         if (request.VoucherDate.HasValue && request.VoucherDate.Value != today)
             return Task.FromResult(ServiceResult<ServiceOrderDto>.Validation("Phiếu dịch vụ được lập trong ngày hiện tại, không nhập hồi tố hoặc ngày tương lai."));
-        if (string.IsNullOrWhiteSpace(request.CustomerName) || request.CustomerName.Trim().Length > 100)
+        var customerName = ServiceOrderRules.OptionalText(request.CustomerName);
+        if (customerName is null || customerName.Length > 100)
             return Task.FromResult(ServiceResult<ServiceOrderDto>.Validation("Tên khách hàng phải có nội dung và không quá 100 ký tự."));
         if (!ValidationHelpers.IsValidVietnamPhone(request.CustomerPhone, required: true))
             return Task.FromResult(ServiceResult<ServiceOrderDto>.Validation("Số điện thoại khách hàng không hợp lệ."));
@@ -105,7 +106,7 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
             }
             var order = new PhieuDichVu
             {
-                SoPhieuDV = code, NgayLap = now, TenKhachHang = request.CustomerName.Trim(),
+                SoPhieuDV = code, NgayLap = now, TenKhachHang = customerName,
                 SoDienThoai = ValidationHelpers.NormalizePhone(request.CustomerPhone), MaNV_Lap = actor.UserId,
                 TiLeTraTruocApDung = settings.TiLeTraTruoc, ChiTiets = validatedLines
             };
@@ -148,12 +149,14 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
         return ServiceOrderRules.WriteAsync(db, async () =>
         {
             var actor = currentUser.GetCurrentUser();
-            var access = reverse ? await BackendRules.ValidateActorAsync(db, actor, ct)
-                : await ServiceOrderRules.ValidateSalesStaffAsync(db, actor, ct);
+            var access = await ServiceOrderRules.ValidateSalesStaffAsync(db, actor, ct);
             if (!access.Succeeded) return ServiceOrderRules.Failure<ServiceOrderDto>(access);
             if (reverse && !await db.NguoiDungs.AsNoTracking()
-                    .AnyAsync(x => x.MaNV == actor.UserId && x.CoQuyenChuyenNguoc, ct))
-                return ServiceResult<ServiceOrderDto>.Forbidden("Tài khoản chưa được cấp quyền chuyển ngược tình trạng dịch vụ.");
+                    .AnyAsync(x => x.MaNV == actor.UserId
+                        && x.VaiTro == AuthConstants.Sales
+                        && x.TinhTrang == AuthConstants.ActiveStatus
+                        && x.CoQuyenChuyenNguoc, ct))
+                return ServiceResult<ServiceOrderDto>.Forbidden("Chỉ Nhân viên bán hàng đang làm việc được cấp quyền chuyển ngược mới có thể thực hiện thao tác này.");
             var order = await ServiceOrderRules.LockOrderAsync(db, code, ct);
             if (order is null) return ServiceResult<ServiceOrderDto>.NotFound("Không tìm thấy phiếu dịch vụ.");
             if (now < order.NgayLap)
@@ -169,7 +172,10 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
                 return ServiceResult<ServiceOrderDto>.Conflict("Tình trạng dòng đã thay đổi; hãy tải lại trước khi thao tác.");
             if (await db.LichSuTinhTrangs.AnyAsync(x => x.MaChiTiet == lineId && x.ThoiDiemCapNhat > now, ct))
                 return ServiceResult<ServiceOrderDto>.Validation("Thời điểm cập nhật không được trước lịch sử đã ghi nhận.");
-            var updatedNote = note ?? line.GhiChu;
+            // Nối vào ghi chú đã có (ghi chú lúc tiếp nhận, các lần giao/chuyển ngược trước), không ghi đè.
+            var updatedNote = ServiceOrderRules.AppendNote(line.GhiChu, note);
+            if (updatedNote?.Length > ServiceOrderRules.MaxLineNoteLength)
+                return ServiceResult<ServiceOrderDto>.Validation(ServiceOrderRules.NoteTooLongMessage(line.GhiChu, note));
             var changed = await db.CtPhieuDichVus.Where(x => x.MaChiTiet == lineId && x.SoPhieuDV == code && x.TinhTrang == oldStatus)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.TinhTrang, newStatus).SetProperty(x => x.GhiChu, updatedNote), ct);
             if (changed != 1) return ServiceResult<ServiceOrderDto>.Conflict("Dòng dịch vụ vừa được cập nhật bởi yêu cầu khác.");
@@ -203,8 +209,9 @@ public sealed class ServiceOrderService(ApplicationDbContext db, IPeriodLockChec
                 return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: số lượng dịch vụ phải là số nguyên dương.");
             if (item.DeliveryDate < today)
                 return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: ngày giao dự kiến không được trước ngày lập phiếu.");
-            if (!ServiceOrderRules.FitsMoney(item.ExtraCost) || !ServiceOrderRules.FitsMoney(item.PrepaidAmount))
-                return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: chi phí và trả trước phải không âm, trong giới hạn tiền tệ.");
+            if (!ServiceOrderRules.FitsMoney(item.ExtraCost) || ValidationHelpers.RoundMoney(item.ExtraCost) != item.ExtraCost
+                || !ServiceOrderRules.FitsMoney(item.PrepaidAmount) || ValidationHelpers.RoundMoney(item.PrepaidAmount) != item.PrepaidAmount)
+                return ServiceResult<List<CtPhieuDichVu>>.Validation($"Dòng {index + 1}: chi phí và trả trước phải không âm, tối đa 2 chữ số thập phân và trong giới hạn tiền tệ.");
             var description = ServiceOrderRules.OptionalText(item.ItemDescription);
             var condition = ServiceOrderRules.OptionalText(item.IntakeCondition);
             var note = ServiceOrderRules.OptionalText(item.Note);

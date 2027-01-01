@@ -20,8 +20,11 @@
             <div class="form-grid">
                 <div class="form-group"><label for="unitId">Đơn vị tính</label><select id="unitId" name="unitId"><option value="">Tất cả</option>@foreach (var u in units) { <option value="@u.Id" selected="@(string.Equals(u.Id, Model.UnitId, StringComparison.OrdinalIgnoreCase))">@u.Name</option> }</select></div>
                 <div class="form-group"><label for="stockStatus">Tình trạng</label><select id="stockStatus" name="status"><option value="all" selected="@(Model.Status == "all")">Tất cả</option><option value="active" selected="@(Model.Status == "active")">Đang kinh doanh</option><option value="inactive" selected="@(Model.Status == "inactive")">Ngừng kinh doanh</option></select></div>
+                @if (!Model.HideCost)
+                {
                 <div class="form-group"><label for="purchasePrice">Đơn giá mua (đ)</label><input id="purchasePrice" name="purchasePrice" inputmode="decimal" maxlength="32" value="@Model.PurchasePrice" /></div>
                 <div class="form-group"><label for="profitPercent">Tỷ lệ lợi nhuận (%)</label><input id="profitPercent" name="profitPercent" inputmode="decimal" maxlength="32" value="@Model.ProfitPercent" /></div>
+                }
                 <div class="form-group"><label for="quantity">Số lượng tồn</label><input id="quantity" name="quantity" inputmode="decimal" maxlength="32" value="@Model.Quantity" /></div>
             </div>
             <p class="muted">Các ô số lọc theo giá trị chính xác; để trống nếu không cần lọc. Không nhập dấu phân cách hàng nghìn.</p>
@@ -35,12 +38,12 @@
     else
     {
         <div class="table-wrap"><table class="table">
-            <thead><tr><th>STT</th><th>Mã SP</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th>ĐVT</th><th class="text-right">Đơn giá mua (đ)</th><th class="text-right">Lợi nhuận (%)</th><th class="text-right">Giá bán (đ)</th><th class="text-right">Tồn hiện tại</th><th>Tình trạng</th></tr></thead>
+            <thead><tr><th>STT</th><th>Mã SP</th><th>Sản phẩm</th><th>Loại sản phẩm</th><th>ĐVT</th>@if (!Model.HideCost) { <th class="text-right">Đơn giá mua (đ)</th><th class="text-right">Lợi nhuận (%)</th> }<th class="text-right">Giá bán (đ)</th><th class="text-right">Tồn hiện tại</th><th>Tình trạng</th></tr></thead>
             <tbody>
             @for (var i = 0; i < Model.Rows.Count; i++)
             {
                 var p = Model.Rows[i];
-                <tr><td>@(i + 1)</td><td class="code-mono">@p.ProductCode</td><td>@p.ProductName</td><td>@p.ProductTypeName</td><td>@p.UnitName</td><td class="text-right">@p.PurchasePrice.ToString("N2", vn)</td><td class="text-right">@(typeMap.TryGetValue(p.ProductTypeCode, out var t) ? (t.ProfitRate * 100m).ToString("0.####", vn) + "%" : "—")</td><td class="text-right">@p.SellingPrice.ToString("N2", vn)</td><td class="text-right">@p.CurrentStock.ToString("#,0.###", vn)</td><td>@(p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")</td></tr>
+                <tr><td>@(i + 1)</td><td class="code-mono">@p.ProductCode</td><td>@p.ProductName</td><td>@p.ProductTypeName</td><td>@p.UnitName</td>@if (!Model.HideCost) { <td class="text-right">@p.PurchasePrice.ToString("N2", vn)</td><td class="text-right">@(typeMap.TryGetValue(p.ProductTypeCode, out var t) ? (t.ProfitRate * 100m).ToString("0.####", vn) + "%" : "—")</td> }<td class="text-right">@p.SellingPrice.ToString("N2", vn)</td><td class="text-right">@p.CurrentStock.ToString("#,0.###", vn)</td><td>@(p.IsActive ? "Đang kinh doanh" : "Ngừng kinh doanh")</td></tr>
             }
             </tbody>
         </table></div>

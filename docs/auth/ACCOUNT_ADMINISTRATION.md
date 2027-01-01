@@ -2,9 +2,10 @@
 
 ## Phạm vi
 
-- Dùng bảng NGUOIDUNG, ApplicationDbContext và PasswordHasher hiện có; không đổi schema, không thêm migration.
+- Dùng bảng NGUOIDUNG và PasswordHasher hiện có; quyền riêng của từng nhân viên lưu ở bảng QUYENNGUOIDUNG (migration `AddEmployeeRights`).
 - Quản lý vào Danh sách nhân viên để thêm tài khoản bán hàng/kho, sửa họ tên và tên đăng nhập, đổi vai trò giữa hai vai trò nhân viên, đặt lại mật khẩu, ngừng sử dụng hoặc kích hoạt lại.
-- Mã nhân viên cố định sau khi tạo, mã và tên đăng nhập không trùng kể cả tài khoản đã nghỉ việc. Tài khoản mới hoạt động ngay, quyền chuyển ngược trạng thái dịch vụ mặc định false. Quản lý cấp hoặc thu hồi quyền này bằng ô "Được chuyển ngược tình trạng dịch vụ" ở màn hình sửa (QĐ11); thay đổi có hiệu lực ngay, không làm mất phiên đăng nhập của nhân viên.
+- Mã nhân viên cố định sau khi tạo, mã và tên đăng nhập không trùng kể cả tài khoản đã nghỉ việc. Tài khoản mới hoạt động ngay, quyền chuyển ngược trạng thái dịch vụ mặc định false. Quản lý cấp hoặc thu hồi quyền này bằng ô "Chuyển ngược tình trạng dịch vụ" trong khung Quyền của nhân viên, chỉ khi nhân viên bán hàng có quyền lập phiếu dịch vụ (QĐ11); thay đổi có hiệu lực ngay, không làm mất phiên đăng nhập của nhân viên.
+- Khung Quyền của nhân viên nằm bên phải form thêm/sửa. Đổi vai trò thì các ô về mặc định, sau đó tích thêm hoặc bỏ bớt. Danh sách quyền và quyền không cấp được: [ROLE_MATRIX](../requirements/ROLE_MATRIX.md).
 - Không xóa vật lý tài khoản, kể cả tài khoản chưa phát sinh chứng từ; giữ ID và lịch sử. Dùng trạng thái `Đã nghỉ việc` để ngừng sử dụng. Không tạo thêm hoặc thay đổi tài khoản quản lý qua màn hình nhân viên để tránh mất quyền quản trị. Quản lý vẫn đổi mật khẩu của mình qua chức năng hiện có.
 - Ngừng tài khoản sẽ thay hash mật khẩu bằng hash của chuỗi ngẫu nhiên không được công bố. Kích hoạt lại hoặc đổi vai trò của tài khoản hoạt động phải đặt mật khẩu mới. Đặt lại mật khẩu cũng thu hồi cookie cũ; không có mật khẩu trong HTML, danh sách hoặc Git. Không bắt buộc đổi mật khẩu lần đầu (nhân viên nên tự đổi sau khi nhận tài khoản).
 - Controller yêu cầu vai trò QuanLy, POST phải có antiforgery token. `AccountAdminService` kiểm tra lại trạng thái/vai trò/phiên mật khẩu của người quản lý trong transaction Serializable. Form sửa dùng dấu phiên bản của dữ liệu để phát hiện ghi đè từ form cũ. Mã/tên trùng hoặc xung đột SQL được từ chối, không ghi dở dang.
@@ -19,7 +20,7 @@
 
 1. Đăng nhập `ql_demo` trên DEV hiện có. Mở Danh sách nhân viên → Thêm nhân viên.
 2. Nhập mã, họ tên, tên đăng nhập, vai trò và mật khẩu có xác nhận. Dùng mật khẩu mạnh riêng cho từng người; gửi thông tin đăng nhập qua kênh riêng.
-3. Dùng Sửa / tình trạng trên dòng nhân viên. Để trống mật khẩu nếu chỉ sửa họ tên/tên đăng nhập; khi chọn Đã nghỉ việc phải để trống mật khẩu. Để kích hoạt lại chọn Đang làm việc và nhập mật khẩu mới. Khi đổi vai trò tài khoản đang làm việc cũng phải nhập mật khẩu mới.
+3. Dùng Sửa / phân quyền trên dòng nhân viên. Để trống mật khẩu nếu chỉ sửa họ tên/tên đăng nhập hoặc quyền; khi chọn Đã nghỉ việc phải để trống mật khẩu. Để kích hoạt lại chọn Đang làm việc và nhập mật khẩu mới. Khi đổi vai trò tài khoản đang làm việc cũng phải nhập mật khẩu mới.
 4. Mã NV không thay đổi; thông tin hiển thị lấy từ Database. Nhân viên không thấy mục quản lý tài khoản, không được mở hoặc POST trực tiếp các URL quản lý tài khoản.
 
 ## Khởi tạo quản lý đầu tiên khi triển khai môi trường mới

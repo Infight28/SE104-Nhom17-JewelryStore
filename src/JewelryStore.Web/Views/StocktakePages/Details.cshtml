@@ -8,23 +8,39 @@
     }
     var vn = CultureInfo.GetCultureInfo("vi-VN");
     string Qty(decimal value) => value.ToString("#,0.###", vn);
+    string Person(string? name, string? id) => string.IsNullOrWhiteSpace(id)
+        ? "—"
+        : string.IsNullOrWhiteSpace(name) ? id : $"{name} ({id})";
+    var rejected = r.ConfirmationStatus == "Từ chối";
+    var processed = rejected ? "từ chối" : "xác nhận";
     ViewData["Title"] = "Phiếu kiểm kê " + r.VoucherCode;
 }
 <div class="print-only print-heading"><strong>SevenTeen Jewellers</strong><span class="print-store-meta">Cửa hàng kinh doanh Vàng bạc Đá quý</span></div>
-<div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle no-print">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print"><button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
+<div class="page-header"><div><h1>Phiếu kiểm kê @r.VoucherCode</h1><p class="page-subtitle no-print">Kết quả được lưu để đối chiếu, không tự điều chỉnh số lượng tồn.</p></div><div class="header-actions-group no-print">@if (Model.CanEdit) { <a class="btn btn-primary" asp-action="Edit" asp-route-code="@r.VoucherCode">Sửa phiếu kiểm kê</a> }<button type="button" class="btn btn-outline" onclick="window.print()">In phiếu</button><a class="btn btn-outline" asp-action="Index">Quay lại danh sách</a></div></div>
 <section class="card">
-    <h2 class="card-title">Thông tin kiểm kê <span class="badge no-print @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : "badge-warning")">@r.ConfirmationStatus</span></h2>
+    <h2 class="card-title">Thông tin kiểm kê <span class="badge no-print @(r.ConfirmationStatus == "Đã xác nhận" ? "badge-success" : rejected ? "badge-danger" : "badge-warning")">@r.ConfirmationStatus</span></h2>
     <div class="form-grid detail-meta">
         <div><strong>Số phiếu:</strong> @r.VoucherCode</div><div><strong>Ngày kiểm kê:</strong> @r.StocktakeAt.ToString("dd/MM/yyyy HH:mm", vn)</div>
-        <div><strong>Người thực hiện:</strong> @r.CreatorName (@r.CreatorId)</div><div><strong>Người xác nhận:</strong> @(r.ConfirmedBy ?? "—")</div>
-        <div><strong>Ngày xác nhận:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Trạng thái:</strong> @r.ConfirmationStatus</div>
+        <div><strong>Người thực hiện:</strong> @Person(r.CreatorName, r.CreatorId)</div><div><strong>Người @processed:</strong> @Person(r.ConfirmedByName, r.ConfirmedBy)</div>
+        <div><strong>Ngày @processed:</strong> @(r.ConfirmedAt?.ToString("dd/MM/yyyy HH:mm", vn) ?? "—")</div><div><strong>Trạng thái:</strong> @r.ConfirmationStatus</div>
         <div><strong>Ghi chú:</strong> @(r.Note ?? "—")</div>
+        @if (rejected) { <div><strong>Lý do từ chối:</strong> @r.RejectionReason</div> }
     </div>
+    @if (Model.PendingBlockedByClosedPeriod)
+    {
+        <p class="muted no-print">Kỳ kế toán của phiếu hoặc kỳ hiện tại đã chốt hoặc khóa nên không thể sửa, xác nhận hoặc từ chối phiếu kiểm kê này.</p>
+    }
     @if (Model.CanConfirm)
     {
         <form class="no-print form-actions" asp-action="Confirm" asp-route-code="@r.VoucherCode" method="post" onsubmit="return confirm('Xác nhận phiếu kiểm kê? Thao tác này không thay đổi tồn kho.');">
             @Html.AntiForgeryToken()
             <button class="btn btn-primary" type="submit">Xác nhận kiểm kê</button>
+        </form>
+        <form class="no-print" asp-action="Reject" asp-route-code="@r.VoucherCode" method="post">
+            @Html.AntiForgeryToken()
+            <div class="form-group"><label for="reject-reason">Lý do từ chối <span class="req">*</span></label><textarea id="reject-reason" name="reason" maxlength="255" required rows="2"></textarea></div>
+            <p class="muted">Phiếu bị từ chối được giữ nguyên để tra cứu; nhân viên kho lập phiếu mới nếu cần kiểm lại.</p>
+            <button class="btn btn-outline" type="submit">Từ chối phiếu kiểm kê</button>
         </form>
     }
 </section>
@@ -33,7 +49,7 @@
         @for (var i = 0; i < r.Lines.Count; i++)
         {
             var l = r.Lines[i];
-            <tr><td>@(i + 1)</td><td>@l.ProductName <span class="muted code-mono">(@l.ProductId)</span></td><td class="print-nowrap">@l.UnitName</td><td class="text-right">@Qty(l.SystemQuantity)</td><td class="text-right">@Qty(l.ActualQuantity)</td><td class="text-right">@Qty(l.Difference)</td><td>@(l.Reason ?? "—")</td></tr>
+            <tr><td>@(i + 1)</td><td>@l.ProductName <span class="muted code-mono">(@l.ProductId)</span></td><td class="print-nowrap">@l.UnitName</td><td class="text-right">@Qty(l.SystemQuantity)</td><td class="text-right">@Qty(l.ActualQuantity)</td><td class="text-right">@Qty(l.Difference)</td><td>@(l.Reason ?? "—")@if (Model.PreviousDifferences.TryGetValue(l.ProductId, out var d)) { <div class="muted no-print">Lần trước (@d.StocktakeAt.ToString("dd/MM/yyyy", vn)): lệch @d.Difference.ToString("+#,0.###;-#,0.###", vn), @d.Reason</div> }</td></tr>
         }
     </tbody></table></div>
     <div class="signature-grid print-signature-grid cols-2 print-only">

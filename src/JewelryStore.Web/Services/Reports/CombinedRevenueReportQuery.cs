@@ -32,8 +32,8 @@ public static class CombinedRevenueReportQuery
         var access = await BackendRules.ValidateActorAsync(db, actor, ct);
         if (!access.Succeeded)
             return ServiceResult<CombinedRevenueReport>.Fail(access.ErrorCode, access.Errors.ToArray());
-        if (!actor.EffectiveCanViewReports)
-            return ServiceResult<CombinedRevenueReport>.Forbidden("Chỉ quản lý được xem báo cáo doanh thu.");
+        if (!actor.EffectiveCanViewRevenueReport)
+            return ServiceResult<CombinedRevenueReport>.Forbidden("Bạn không có quyền xem báo cáo doanh thu.");
 
         var period = await db.KyKeToans.AsNoTracking().SingleOrDefaultAsync(x => x.Nam == first.Year && x.Thang == first.Month, ct);
         var status = period?.TrangThai switch

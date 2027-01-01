@@ -77,7 +77,7 @@ public sealed class AccountAuthenticationService(
     public static string PasswordVersion(string hash) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hash)));
 
-    public static ClaimsPrincipal CreatePrincipal(NguoiDung user) => new(new ClaimsIdentity(
+    public static ClaimsPrincipal CreatePrincipal(NguoiDung user, IEnumerable<string>? rights = null) => new(new ClaimsIdentity(
         new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.MaNV),
@@ -85,5 +85,5 @@ public sealed class AccountAuthenticationService(
             new Claim(ClaimTypes.Role, user.VaiTro),
             new Claim(AuthConstants.UsernameClaim, user.TenDangNhap),
             new Claim(AuthConstants.PasswordVersionClaim, PasswordVersion(user.MatKhau))
-        }, AuthConstants.Scheme));
+        }.Concat((rights ?? []).Select(right => new Claim(AuthConstants.RightClaim, right))), AuthConstants.Scheme));
 }

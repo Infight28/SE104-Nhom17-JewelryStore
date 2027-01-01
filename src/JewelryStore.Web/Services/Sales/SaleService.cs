@@ -86,7 +86,7 @@ public sealed class SaleService : ISaleService
             return ServiceResult<string>.Fail(access.ErrorCode, access.Errors.ToArray());
         return actor.EffectiveCanCreateSale
             ? ServiceResult<string>.Ok(ValidationHelpers.CreateVoucherCode("PB"))
-            : ServiceResult<string>.Forbidden("Chỉ nhân viên bán hàng được lập phiếu bán.");
+            : ServiceResult<string>.Forbidden("Bạn không có quyền lập phiếu bán.");
     }
 
     public async Task<ServiceResult<SaleReceiptDto>> CreateAsync(CreateSaleReceiptRequest request, CancellationToken cancellationToken = default)
@@ -96,7 +96,7 @@ public sealed class SaleService : ISaleService
         if (!actorCheck.Succeeded)
             return ServiceResult<SaleReceiptDto>.Fail(actorCheck.ErrorCode, actorCheck.Errors.ToArray());
         if (!actor.EffectiveCanCreateSale)
-            return ServiceResult<SaleReceiptDto>.Forbidden("Chỉ nhân viên bán hàng được lập phiếu bán.");
+            return ServiceResult<SaleReceiptDto>.Forbidden("Bạn không có quyền lập phiếu bán.");
 
         var code = (request.VoucherCode ?? string.Empty).Trim();
         if (!ValidationHelpers.IsVoucherCodeValid(code, "PB"))

@@ -84,3 +84,15 @@
   .signature-grid { border-top-color: #999; margin-top: 24px; }
   .signature-box span { color: #333 !important; }
 }
+/* Khung quyền bên phải form nhân viên */
+.employee-form { display: grid; grid-template-columns: minmax(0, 720px) minmax(320px, 1fr); gap: 20px; align-items: start; }
+.employee-form .card { margin: 0; }
+.rights-group { border: 0; padding: 0; margin: 14px 0 0; min-width: 0; }
+.rights-group legend { padding: 0; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.rights-item { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 6px 8px; border-radius: 8px; font-size: 0.86rem; font-weight: 500; line-height: 1.45; cursor: pointer; }
+.rights-item input[type="checkbox"] { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--gold); flex-shrink: 0; }
+.rights-item.is-custom { background: var(--amber-bg); }
+.rights-child { margin-left: 24px; }
+.rights-child small { display: block; padding: 0 8px 4px; }
+.rights-locked { margin: 0; padding: 4px 8px 0 26px; font-size: 0.84rem; line-height: 1.7; color: var(--text-muted); }
+@media (max-width: 1000px) { .employee-form { grid-template-columns: minmax(0, 1fr); } }

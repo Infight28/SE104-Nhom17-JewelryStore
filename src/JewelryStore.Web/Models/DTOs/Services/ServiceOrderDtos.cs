@@ -1,11 +1,13 @@
+using System.Text.Json.Serialization;
+
 namespace JewelryStore.Web.Models.DTOs.Services;
 
 public sealed class ServiceOrderLineRequest
 {
     public string ServiceTypeId { get; set; } = string.Empty;
-    public decimal ExtraCost { get; set; }
-    public int Quantity { get; set; } = 1;
-    public decimal PrepaidAmount { get; set; }
+    [JsonRequired] public decimal ExtraCost { get; set; }
+    [JsonRequired] public int Quantity { get; set; } = 1;
+    [JsonRequired] public decimal PrepaidAmount { get; set; }
     public DateOnly DeliveryDate { get; set; }
     public string? Note { get; set; }
     public string? ItemDescription { get; set; }
@@ -19,12 +21,15 @@ public sealed class CreateServiceOrderRequest
     public DateOnly? VoucherDate { get; set; }
     public string CustomerName { get; set; } = string.Empty;
     public string CustomerPhone { get; set; } = string.Empty;
-    public string PaymentMethod { get; set; } = "Tiền mặt";
+    [JsonRequired] public string PaymentMethod { get; set; } = "Tiền mặt";
     public List<ServiceOrderLineRequest> Lines { get; set; } = [];
 }
 
 public sealed record ServiceStatusHistoryDto(long HistoryId, string EmployeeId, DateTime ChangedAt,
-    string OldStatus, string NewStatus, string? Reason);
+    string OldStatus, string NewStatus, string? Reason)
+{
+    public string? EmployeeName { get; init; }
+}
 
 public sealed record ServiceOrderLineDto(long LineId, int LineNumber, string ServiceTypeId, string ServiceTypeName,
     decimal BaseUnitPrice, decimal ExtraCost, int Quantity, decimal LineTotal, decimal PrepaidAmount,

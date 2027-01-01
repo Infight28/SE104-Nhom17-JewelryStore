@@ -2,11 +2,17 @@
 @using System.Globalization
 @using JewelryStore.Web.Models.Enums
 @using JewelryStore.Web.Services.Auth
+@using JewelryStore.Web.Services.Common
 @{
     var isWarehouse = User.IsInRole(AuthConstants.Warehouse);
     var pageTitle = isWarehouse ? "Lập báo cáo tồn kho" : "Xem báo cáo tồn kho";
     var actionLabel = isWarehouse ? "Lập báo cáo" : "Xem báo cáo";
     var vietnamese = CultureInfo.GetCultureInfo("vi-VN");
+    var validYearMonth = !string.IsNullOrWhiteSpace(Model.YearMonth)
+        && ValidationHelpers.TryParseYearMonth(Model.YearMonth, out _, out _, out var normalizedYearMonth)
+        ? normalizedYearMonth
+        : string.Empty;
+    var hasMonthError = ViewData.ModelState[nameof(Model.YearMonth)]?.Errors.Count > 0;
     ViewData["Title"] = pageTitle;
 }
 @section Styles {
@@ -28,8 +34,9 @@
     <form asp-controller="InventoryReports" asp-action="Index" method="get" class="filter-bar filter-bar-plain inventory-report-filter" novalidate>
         <div class="form-group">
             <label asp-for="YearMonth">Tháng báo cáo <span class="req" aria-hidden="true">*</span></label>
-            <input asp-for="YearMonth" name="yearMonth" type="month" min="2000-01" max="2100-12" required
-                   aria-required="true" aria-describedby="report-month-error" />
+            <input id="YearMonth" name="yearMonth" type="month" value="@validYearMonth" min="2000-01" max="2100-12" required
+                   class="@(hasMonthError ? "input-validation-error" : null)"
+                   aria-required="true" aria-invalid="@(hasMonthError ? "true" : null)" aria-describedby="report-month-error" />
             <span asp-validation-for="YearMonth" id="report-month-error" role="alert"></span>
         </div>
         <button type="submit" class="btn btn-primary">@actionLabel</button>

@@ -53,12 +53,14 @@ public sealed class ProductTypesController : SalesInventoryControllerBase
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
         var items = await _productTypeService.GetAllAsync(cancellationToken);
+        if (User.HidesCost())
+            return Ok(new { succeeded = true, data = items.Select(x => SalesStaffViews.WithoutCost(x)) });
         return Ok(new { succeeded = true, data = items });
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id, CancellationToken cancellationToken) =>
-        FromResult(await _productTypeService.GetByIdAsync(id, cancellationToken));
+        FromResult(await _productTypeService.GetByIdAsync(id, cancellationToken), x => SalesStaffViews.WithoutCost(x));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateProductTypeRequest request, CancellationToken cancellationToken) =>
@@ -87,12 +89,14 @@ public sealed class ProductsController : SalesInventoryControllerBase
     public async Task<IActionResult> Search([FromQuery] ProductFilterRequest filter, CancellationToken cancellationToken)
     {
         var items = await _productService.SearchAsync(filter, cancellationToken);
+        if (User.HidesCost())
+            return Ok(new { succeeded = true, data = items.Select(x => SalesStaffViews.WithoutCost(x)) });
         return Ok(new { succeeded = true, data = items });
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(string id, CancellationToken cancellationToken) =>
-        FromResult(await _productService.GetByIdAsync(id, cancellationToken));
+        FromResult(await _productService.GetByIdAsync(id, cancellationToken), x => SalesStaffViews.WithoutCost(x));
 
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateProductRequest request, CancellationToken cancellationToken) =>

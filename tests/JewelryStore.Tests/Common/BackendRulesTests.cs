@@ -5,6 +5,7 @@ using JewelryStore.Web.Controllers.Common;
 using JewelryStore.Web.Data;
 using JewelryStore.Web.Models.DTOs.Common;
 using JewelryStore.Web.Models.Enums;
+using JewelryStore.Web.Services.Auth;
 using JewelryStore.Web.Services.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -27,7 +28,8 @@ public class BackendRulesTests
         var context = new DefaultHttpContext
         {
             User = new ClaimsPrincipal(new ClaimsIdentity([
-                new Claim(ClaimTypes.NameIdentifier, "NV_TEST"), new Claim(ClaimTypes.Role, claim)
+                new Claim(ClaimTypes.NameIdentifier, "NV_TEST"), new Claim(ClaimTypes.Role, claim),
+                .. StoreRights.DefaultsFor(claim).Select(right => new Claim(AuthConstants.RightClaim, right))
             ], "test"))
         };
         var actor = new HttpContextCurrentUserAccessor(
@@ -124,9 +126,9 @@ public class BackendRulesTests
     {
         await using var fixture = await TestDatabase.CreateAsync();
         var db = fixture.OpenContext();
-        Assert.Equal(21, db.Model.GetEntityTypes().Count());
+        Assert.Equal(22, db.Model.GetEntityTypes().Count());
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Equal(2, (await db.Database.GetAppliedMigrationsAsync()).Count());
+        Assert.Equal(4, (await db.Database.GetAppliedMigrationsAsync()).Count());
         Assert.Equal(.5m, (await db.ThamSos.SingleAsync()).TiLeTraTruoc);
     }
 

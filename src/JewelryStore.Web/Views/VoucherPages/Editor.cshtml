@@ -45,7 +45,7 @@
             }
             </tbody>
         </table></div>
-        <p class="muted">Số lượng theo ĐVT: chiếc không nhận số lẻ, đơn vị cho phép số lẻ tối đa 3 chữ số thập phân. Tiền tối đa 2 chữ số thập phân. Không nhập dấu phân cách hàng nghìn.</p>
+        <p class="muted">Số lượng theo ĐVT: chiếc không nhận số lẻ, đơn vị cho phép số lẻ tối đa 3 chữ số thập phân (viết 1500 hoặc 1,5; không viết 1.500). Tiền tối đa 2 chữ số thập phân; gõ 100000 hoặc 100.000 đều được.</p>
         <p><strong>Tổng tiền dự kiến: <span id="voucher-total">—</span> đ</strong></p>
         @if (!Model.IsPurchase)
         {
@@ -68,4 +68,4 @@
         <td data-display="total">—</td><td><button class="btn btn-outline btn-sm" type="button" data-remove-line>Xóa dòng</button></td>
     </tr>
 </template>
-@section Scripts { <script src="~/js/voucher-pages.js" asp-append-version="true" defer></script> }
+@section Scripts { <script src="~/js/product-choices.js" asp-append-version="true" defer></script> <script src="~/js/voucher-pages.js" asp-append-version="true" defer></script> }

@@ -19,6 +19,7 @@ public interface ISupplierService
 
 public sealed class SupplierService : ISupplierService
 {
+    private const string DuplicateNameMessage = "Tên nhà cung cấp đã tồn tại.";
     private readonly ApplicationDbContext _db;
     private readonly ICurrentUserAccessor _currentUser;
 
@@ -44,7 +45,7 @@ public sealed class SupplierService : ISupplierService
         if (!string.IsNullOrWhiteSpace(filter?.Keyword))
         {
             var keyword = filter.Keyword.Trim().ToLower();
-            var digits = ValidationHelpers.NormalizePhone(filter.Keyword);
+            var digits = ValidationHelpers.PhoneSearchDigits(filter.Keyword);
             query = query.Where(x => x.MaNCC.ToLower().Contains(keyword)
                 || x.TenNCC.ToLower().Contains(keyword)
                 || (x.SoDienThoai != null && (x.SoDienThoai.Contains(keyword)
@@ -78,11 +79,15 @@ public sealed class SupplierService : ISupplierService
             if (!createLock.Succeeded)
                 return ServiceResult<SupplierDto>.Fail(createLock.ErrorCode, createLock.Errors.ToArray());
 
+            var name = request.Name.Trim();
+            if (await _db.NhaCungCaps.AnyAsync(x => x.TenNCC.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<SupplierDto>.Conflict(DuplicateNameMessage);
+
             var codes = await _db.NhaCungCaps.Select(x => x.MaNCC).ToListAsync(cancellationToken);
             var entity = new NhaCungCap
             {
                 MaNCC = ValidationHelpers.GenerateNextCode("NCC", codes, 3),
-                TenNCC = request.Name.Trim(),
+                TenNCC = name,
                 DiaChi = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim(),
                 SoDienThoai = string.IsNullOrWhiteSpace(request.Phone) ? null : ValidationHelpers.NormalizePhone(request.Phone),
                 TinhTrang = request.IsActive ? "Đang hợp tác" : "Ngừng hợp tác"
@@ -111,19 +116,40 @@ public sealed class SupplierService : ISupplierService
         if (!validation.Succeeded)
             return ServiceResult<SupplierDto>.Fail(validation.ErrorCode, validation.Errors.ToArray());
 
-        var entity = await _db.NhaCungCaps.FirstOrDefaultAsync(x => x.MaNCC == id.Trim(), cancellationToken);
-        if (entity is null)
-            return ServiceResult<SupplierDto>.NotFound("Không tìm thấy nhà cung cấp.");
+        try
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var nameLock = await CatalogGuards.AcquireCreateLockAsync(_db, "Catalog:Create:NHACUNGCAP", cancellationToken);
+            if (!nameLock.Succeeded)
+                return ServiceResult<SupplierDto>.Fail(nameLock.ErrorCode, nameLock.Errors.ToArray());
 
-        var hasReferences = await _db.PhieuMuaHangs.AnyAsync(x => x.MaNCC == entity.MaNCC, cancellationToken);
-        entity.TenNCC = request.Name.Trim();
-        entity.DiaChi = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
-        entity.SoDienThoai = string.IsNullOrWhiteSpace(request.Phone) ? null : ValidationHelpers.NormalizePhone(request.Phone);
-        entity.TinhTrang = request.IsActive ? "Đang hợp tác" : "Ngừng hợp tác";
-        var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
-        return saved.Succeeded
-            ? ServiceResult<SupplierDto>.Ok(Map(entity, hasReferences), "Cập nhật nhà cung cấp thành công.")
-            : ServiceResult<SupplierDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+            var entity = await _db.NhaCungCaps.FirstOrDefaultAsync(x => x.MaNCC == id.Trim(), cancellationToken);
+            if (entity is null)
+                return ServiceResult<SupplierDto>.NotFound("Không tìm thấy nhà cung cấp.");
+
+            // Dữ liệu cũ có thể đã trùng tên: chỉ chặn khi đổi tên để vẫn sửa được các thông tin khác.
+            var name = request.Name.Trim();
+            if (CatalogGuards.IsRenamed(entity.TenNCC, name)
+                && await _db.NhaCungCaps.AnyAsync(x => x.MaNCC != entity.MaNCC && x.TenNCC.ToLower() == name.ToLower(), cancellationToken))
+                return ServiceResult<SupplierDto>.Conflict(DuplicateNameMessage);
+
+            var hasReferences = await _db.PhieuMuaHangs.AnyAsync(x => x.MaNCC == entity.MaNCC, cancellationToken);
+            entity.TenNCC = name;
+            entity.DiaChi = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
+            entity.SoDienThoai = string.IsNullOrWhiteSpace(request.Phone) ? null : ValidationHelpers.NormalizePhone(request.Phone);
+            entity.TinhTrang = request.IsActive ? "Đang hợp tác" : "Ngừng hợp tác";
+            var saved = await CatalogGuards.SaveAsync(_db, cancellationToken);
+            if (!saved.Succeeded)
+                return ServiceResult<SupplierDto>.Fail(saved.ErrorCode, saved.Errors.ToArray());
+
+            await transaction.CommitAsync(cancellationToken);
+            return ServiceResult<SupplierDto>.Ok(Map(entity, hasReferences), "Cập nhật nhà cung cấp thành công.");
+        }
+        catch (Exception exception) when (DatabaseWriteConflicts.IsWriteConflict(exception))
+        {
+            _db.ChangeTracker.Clear();
+            return CatalogGuards.WriteConflict<SupplierDto>();
+        }
     }
 
     public async Task<ServiceResult> DeleteAsync(string id, CancellationToken cancellationToken = default)

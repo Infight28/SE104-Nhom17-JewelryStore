@@ -1,0 +1,24 @@
+@model int
+@{
+    var (title, message) = Model switch
+    {
+        404 => ("Không tìm thấy nội dung", "Địa chỉ không đúng, hoặc phiếu, danh mục bạn tìm không tồn tại hay đã bị xóa. Vui lòng kiểm tra lại mã hoặc địa chỉ."),
+        400 => ("Trang đã cũ, vui lòng thử lại", "Thao tác vừa rồi chưa được thực hiện. Hãy mở lại trang và thực hiện lại."),
+        _ => ("Không thể thực hiện yêu cầu", "Thao tác vừa rồi chưa được thực hiện. Hãy quay về và thử lại.")
+    };
+    ViewData["Title"] = title;
+}
+
+<section class="card" style="max-width:680px;margin:28px auto;text-align:center;padding:34px 28px;" aria-labelledby="status-page-heading">
+    <span class="badge badge-warning" style="margin-bottom:12px;">LỖI @Model</span>
+    <h1 id="status-page-heading" style="font-size:2rem;color:var(--obsidian);margin-bottom:10px;">@title</h1>
+    <p class="muted" style="max-width:520px;margin:0 auto 20px;line-height:1.65;">@message</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Index">Quay về Tổng quan</a>
+    }
+    else
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Đăng nhập</a>
+    }
+</section>

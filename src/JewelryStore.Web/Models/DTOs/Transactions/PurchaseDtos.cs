@@ -46,8 +46,7 @@ public sealed class PurchaseReceiptLineRequest
 
 public sealed class RejectPurchaseRequest
 {
-    [Required, MaxLength(255)]
-    public string Reason { get; set; } = string.Empty;
+    public string? Reason { get; set; }
 }
 
 public sealed record PurchaseReceiptLineDto(

@@ -111,9 +111,17 @@ public sealed class StocktakesApiController(IStocktakeService stocktakes) : Sale
     public async Task<IActionResult> Create([FromBody] CreateStocktakeRequest request, CancellationToken ct) =>
         FromResult(await stocktakes.CreateAsync(request, ct), created: true);
 
+    [HttpPut("{voucherId}")]
+    public async Task<IActionResult> Update(string voucherId, [FromBody] UpdateStocktakeRequest request, CancellationToken ct) =>
+        FromResult(await stocktakes.UpdateAsync(voucherId, request, ct));
+
     [HttpPost("{voucherId}/confirm")]
     public async Task<IActionResult> Confirm(string voucherId, CancellationToken ct) =>
         FromResult(await stocktakes.ConfirmAsync(voucherId, ct));
+
+    [HttpPost("{voucherId}/reject")]
+    public async Task<IActionResult> Reject(string voucherId, [FromBody] RejectStocktakeRequest request, CancellationToken ct) =>
+        FromResult(await stocktakes.RejectAsync(voucherId, request, ct));
 }
 
 [Route("api/v1/accounting-periods")]
